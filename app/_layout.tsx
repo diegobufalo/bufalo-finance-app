@@ -9,7 +9,7 @@ import { LockGate } from '@/components/LockGate';
 import { ReminderSync } from '@/components/ReminderSync';
 import { ThemeProvider, type ThemeSetting, useAppTheme } from '@/components/ThemeProvider';
 import { Icon, Screen, Txt } from '@/components/ui';
-import { db } from '@/db/client';
+import { db, openDatabase } from '@/db/client';
 import migrations from '@/db/migrations/migrations';
 import { ensureSettings } from '@/db/mutations';
 import { useSettings } from '@/db/queries';
@@ -20,6 +20,27 @@ import { captureError, initSentry, wrapRoot } from '@/lib/sentry';
 initSentry();
 
 function RootLayout() {
+  const [dbReady, setDbReady] = useState(false);
+  const [openError, setOpenError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    openDatabase()
+      .then(() => setDbReady(true))
+      .catch((e: Error) => {
+        captureError(e);
+        setOpenError(e);
+      });
+  }, []);
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      {openError ? <StartupError message={openError.message} /> : dbReady ? <Boot /> : <Loading />}
+    </GestureHandlerRootView>
+  );
+}
+
+/** Migrações, configurações, idioma e recorrências vencidas, com o banco já aberto. */
+function Boot() {
   const { success, error } = useMigrations(db, migrations);
   const [ready, setReady] = useState(false);
 
@@ -49,11 +70,8 @@ function RootLayout() {
     return () => sub.remove();
   }, [ready]);
 
-  return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      {error ? <StartupError message={error.message} /> : ready ? <App /> : <Loading />}
-    </GestureHandlerRootView>
-  );
+  if (error) return <StartupError message={error.message} />;
+  return ready ? <App /> : <Loading />;
 }
 
 function App() {
