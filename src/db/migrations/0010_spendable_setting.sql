@@ -1,0 +1,1 @@
+ALTER TABLE `settings` ADD `spendable_includes_budget` integer DEFAULT false NOT NULL;

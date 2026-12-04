@@ -44,6 +44,22 @@ export default function DrawerLayout() {
         options={{ title: t('nav.accounts'), drawerIcon: icon('card-outline') }}
       />
       <Drawer.Screen
+        name="goals"
+        options={{ title: t('nav.goals'), drawerIcon: icon('speedometer-outline') }}
+      />
+      <Drawer.Screen
+        name="assets"
+        options={{ title: t('nav.assets'), drawerIcon: icon('home-outline') }}
+      />
+      <Drawer.Screen
+        name="calendar"
+        options={{ title: t('nav.calendar'), drawerIcon: icon('calendar-outline') }}
+      />
+      <Drawer.Screen
+        name="networth"
+        options={{ title: t('nav.netWorth'), drawerIcon: icon('stats-chart-outline') }}
+      />
+      <Drawer.Screen
         name="categories"
         options={{ title: t('nav.categories'), drawerIcon: icon('pricetags-outline') }}
       />

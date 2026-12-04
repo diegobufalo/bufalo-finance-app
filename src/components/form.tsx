@@ -441,6 +441,7 @@ export const PRESET_ICONS: IconName[] = [
   'cart',
   'fast-food',
   'car',
+  'bicycle',
   'bus',
   'medkit',
   'school',

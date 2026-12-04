@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { exportData, importData, transactionsForCsv } from '@/db/backup';
 import { buildBackup, type Backup, parseBackup, transactionsToCsv } from '@/domain/backup';
 import { todayISO } from '@/domain/dates';
+import { decodeOfx, type OfxStatement, parseOfx } from '@/domain/ofx';
 
 async function shareText(name: string, content: string, mimeType: string) {
   const file = new File(Paths.cache, name);
@@ -33,4 +34,13 @@ export async function pickBackup(): Promise<Backup | null> {
 
 export function restoreBackup(backup: Backup) {
   importData(backup.data);
+}
+
+/** Abre o seletor de arquivos e lê um extrato OFX; null se o usuário cancelar. */
+export async function pickOfx(): Promise<OfxStatement | null> {
+  const picked = await File.pickFileAsync({
+    mimeTypes: ['application/x-ofx', 'application/ofx', '*/*'],
+  });
+  if (picked.canceled) return null;
+  return parseOfx(decodeOfx(await picked.result.bytes()));
 }

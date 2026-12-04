@@ -1,6 +1,7 @@
 import type { TxStatus } from './balance';
 import type { CurrencyCode } from './currency';
 import type { ISODate } from './dates';
+import { amountForCategory, categoryAmounts, type SplitPart } from './splits';
 
 /** Lançamento exibido nas listas: gravado no banco ou ocorrência calculada de recorrência. */
 export type Entry = {
@@ -19,6 +20,10 @@ export type Entry = {
   occurredOn: ISODate;
   /** Ex.: "3/12" numa compra parcelada. */
   label: string | null;
+  /** Partes por categoria, quando o lançamento é dividido. */
+  splits?: SplitPart[] | null;
+  /** Grupo das parcelas de uma compra parcelada no cartão. */
+  installmentGroupId?: string | null;
 };
 
 /** Realizado, previsto ou previsto com data já passada. */
@@ -50,8 +55,8 @@ export function matchesFilter(e: Entry, f: EntryFilter, today: ISODate): boolean
     if (f.status === 'done' ? !done : done) return false;
   }
   if (f.categoryId !== null) {
-    if (f.categoryId === NO_CATEGORY ? e.categoryId !== null : e.categoryId !== f.categoryId)
-      return false;
+    const wanted = f.categoryId === NO_CATEGORY ? null : f.categoryId;
+    if (!categoryAmounts(e, e.splits).some((p) => p.categoryId === wanted)) return false;
   }
   if (f.accountId !== null && e.accountId !== f.accountId) return false;
   return true;
@@ -124,9 +129,11 @@ export function breakdown(entries: Entry[], today: ISODate): Breakdown[] {
       acc.b.overdueMinor += e.amountMinor;
       acc.b.overdueCount += 1;
     }
-    const catKey = e.categoryId ?? NO_CATEGORY;
-    const c = acc.cats.get(catKey) ?? { total: 0, count: 0 };
-    acc.cats.set(catKey, { total: c.total + e.amountMinor, count: c.count + 1 });
+    for (const p of categoryAmounts(e, e.splits)) {
+      const catKey = p.categoryId ?? NO_CATEGORY;
+      const c = acc.cats.get(catKey) ?? { total: 0, count: 0 };
+      acc.cats.set(catKey, { total: c.total + p.amountMinor, count: c.count + 1 });
+    }
     const a = acc.accs.get(e.accountId) ?? { total: 0, count: 0 };
     acc.accs.set(e.accountId, { total: a.total + e.amountMinor, count: a.count + 1 });
   }
@@ -137,6 +144,16 @@ export function breakdown(entries: Entry[], today: ISODate): Breakdown[] {
       byAccount: shares(accs, b.totalMinor),
     }))
     .sort((a, b) => b.count - a.count || a.currency.localeCompare(b.currency));
+}
+
+/**
+ * Com filtro de categoria, um lançamento dividido passa a valer só a parte dessa categoria,
+ * para os totais da lista baterem com a divisão por categoria.
+ */
+export function focusCategory(e: Entry, categoryId: string | null): Entry {
+  if (categoryId === null || !e.splits?.length) return e;
+  const wanted = categoryId === NO_CATEGORY ? null : categoryId;
+  return { ...e, amountMinor: amountForCategory(e, e.splits, wanted) };
 }
 
 /**

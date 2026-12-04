@@ -25,12 +25,15 @@ const timestamps = {
 
 // ===== ACCOUNTS (carteiras / bancos / cartões) =====
 // Cartão de crédito = type 'BANK_CREDIT' (usa credit_limit / closing_day / due_day).
+// Corretora = type 'INVESTMENT': dinheiro investido, fora do saldo disponível.
 export const accounts = sqliteTable(
   'accounts',
   {
     id: text('id').primaryKey(),
     name: text('name').notNull(),
-    type: text('type', { enum: ['WALLET', 'BANK_CHECKING', 'BANK_CREDIT'] }).notNull(),
+    type: text('type', {
+      enum: ['WALLET', 'BANK_CHECKING', 'BANK_CREDIT', 'INVESTMENT'],
+    }).notNull(),
     currency: text('currency').notNull().default('BRL'),
     color: text('color'),
     icon: text('icon'),
@@ -39,6 +42,10 @@ export const accounts = sqliteTable(
     creditLimitMinor: integer('credit_limit_minor'),
     closingDay: integer('closing_day'),
     dueDay: integer('due_day'),
+    // Conta sugerida para pagar a fatura; ao pagar, dá para escolher outra.
+    paymentAccountId: text('payment_account_id'),
+    // Primeira fatura ('yyyy-MM') acompanhada pelo app; as anteriores contam como quitadas.
+    invoicesSince: text('invoices_since'),
     archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
     ...timestamps,
   },
@@ -89,6 +96,8 @@ export const recurrenceRules = sqliteTable(
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
     // Ligado: cada ocorrência já entra como confirmada no dia dela, sem "Pagar"/"Recebi".
     autoConfirm: integer('auto_confirm', { mode: 'boolean' }).notNull().default(false),
+    // Patrimônio a que as ocorrências se referem.
+    assetId: text('asset_id'),
     ...timestamps,
   },
   (t) => [index('idx_recurrence_active').on(t.active, t.deletedAt)],
@@ -121,13 +130,122 @@ export const transactions = sqliteTable(
     description: text('description'),
     occurredOn: text('occurred_on').notNull(), // ISO 'yyyy-MM-dd'
     externalId: text('external_id'), // reservado p/ dedup no sync futuro
+    // Fatura ('yyyy-MM') de uma compra no cartão ou de um pagamento de fatura.
+    invoiceMonth: text('invoice_month'),
+    // Patrimônio a que o lançamento se refere (ex.: seguro do carro).
+    assetId: text('asset_id'),
+    // Compra parcelada no cartão: as parcelas são lançamentos do mesmo grupo, numeradas de 1
+    // até `installment_count`, cada uma numa fatura.
+    installmentGroupId: text('installment_group_id'),
+    installmentIndex: integer('installment_index'),
+    installmentCount: integer('installment_count'),
     ...timestamps,
   },
   (t) => [
     index('idx_tx_date').on(t.occurredOn, t.deletedAt),
     index('idx_tx_account').on(t.accountId, t.deletedAt),
     uniqueIndex('uq_tx_occurrence').on(t.recurrenceId, t.occurrenceDate),
+    index('idx_tx_installments').on(t.installmentGroupId),
   ],
+);
+
+// ===== TRANSACTION SPLITS =====
+// Partes de um lançamento dividido em categorias; a soma bate com o total do lançamento,
+// que fica com `category_id` nulo.
+export const transactionSplits = sqliteTable(
+  'transaction_splits',
+  {
+    id: text('id').primaryKey(),
+    transactionId: text('transaction_id').notNull(),
+    categoryId: text('category_id').notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    ...timestamps,
+  },
+  (t) => [index('idx_splits_tx').on(t.transactionId, t.deletedAt)],
+);
+
+// ===== ASSETS (patrimônios: imóvel, veículo...) =====
+// O valor não fica aqui: cada atualização manual é uma linha em `asset_valuations`, e o valor
+// atual é a mais recente.
+export const assets = sqliteTable(
+  'assets',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    kind: text('kind', { enum: ['PROPERTY', 'VEHICLE', 'OTHER'] }).notNull(),
+    currency: text('currency').notNull().default('BRL'),
+    color: text('color'),
+    icon: text('icon'),
+    archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index('idx_assets_active').on(t.deletedAt)],
+);
+
+export const assetValuations = sqliteTable(
+  'asset_valuations',
+  {
+    id: text('id').primaryKey(),
+    assetId: text('asset_id').notNull(),
+    valueMinor: integer('value_minor').notNull(),
+    valuedOn: text('valued_on').notNull(), // ISO 'yyyy-MM-dd'
+    ...timestamps,
+  },
+  (t) => [index('idx_valuations_asset').on(t.assetId, t.deletedAt)],
+);
+
+// ===== BUDGETS (orçamento mensal por categoria) =====
+// Linha sem `month` vale todo mês a partir de `start_month`; com `month`, só naquele mês.
+export const budgets = sqliteTable(
+  'budgets',
+  {
+    id: text('id').primaryKey(),
+    categoryId: text('category_id').notNull(),
+    currency: text('currency').notNull().default('BRL'),
+    amountMinor: integer('amount_minor').notNull(),
+    month: text('month'),
+    startMonth: text('start_month').notNull(),
+    // Sobra ou estouro do mês passa para o seguinte.
+    rollover: integer('rollover', { mode: 'boolean' }).notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index('idx_budgets_category').on(t.categoryId, t.deletedAt)],
+);
+
+// ===== GOALS (metas de investimento, caixinhas e reserva de emergência) =====
+export const goals = sqliteTable(
+  'goals',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    kind: text('kind', { enum: ['INVESTMENT', 'SAVING', 'EMERGENCY'] }).notNull(),
+    // Corretora da meta de investimento, ou conta onde fica a caixinha.
+    accountId: text('account_id'),
+    // De onde sai o aporte mensal planejado.
+    sourceAccountId: text('source_account_id'),
+    currency: text('currency').notNull().default('BRL'),
+    monthlyContributionMinor: integer('monthly_contribution_minor'),
+    targetMinor: integer('target_minor'),
+    targetDate: text('target_date'),
+    // Reserva de emergência: quantos meses de gasto o alvo cobre.
+    emergencyMonths: integer('emergency_months'),
+    archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index('idx_goals_active').on(t.deletedAt)],
+);
+
+// Dinheiro guardado ou retirado de uma caixinha (positivo guarda, negativo retira).
+export const goalMovements = sqliteTable(
+  'goal_movements',
+  {
+    id: text('id').primaryKey(),
+    goalId: text('goal_id').notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    occurredOn: text('occurred_on').notNull(),
+    ...timestamps,
+  },
+  (t) => [index('idx_goal_movements').on(t.goalId, t.deletedAt)],
 );
 
 // ===== SETTINGS =====
@@ -146,6 +264,18 @@ export const settings = sqliteTable('settings', {
   lastIncomeCategoryId: text('last_income_category_id'),
   lockEnabled: integer('lock_enabled', { mode: 'boolean' }).notNull().default(false),
   remindersEnabled: integer('reminders_enabled', { mode: 'boolean' }).notNull().default(false),
+  // Troca os valores em dinheiro por pontos em todas as telas.
+  hideAmounts: integer('hide_amounts', { mode: 'boolean' }).notNull().default(false),
+  // Lançamentos previstos também contam como gasto no orçamento.
+  budgetIncludesProjected: integer('budget_includes_projected', { mode: 'boolean' })
+    .notNull()
+    .default(false),
+  // "Quanto posso gastar hoje" também desconta o que falta gastar das metas de gasto.
+  spendableIncludesBudget: integer('spendable_includes_budget', { mode: 'boolean' })
+    .notNull()
+    .default(false),
+  // Avisos de orçamento já mostrados, em JSON: lista de 'mês:categoria:nível'.
+  budgetAlertsSent: text('budget_alerts_sent'),
   ...timestamps,
 });
 
@@ -158,4 +288,10 @@ export type RecurrenceRule = typeof recurrenceRules.$inferSelect;
 export type NewRecurrenceRule = typeof recurrenceRules.$inferInsert;
 export type Transaction = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
+export type TransactionSplit = typeof transactionSplits.$inferSelect;
+export type Asset = typeof assets.$inferSelect;
+export type AssetValuation = typeof assetValuations.$inferSelect;
+export type Budget = typeof budgets.$inferSelect;
+export type Goal = typeof goals.$inferSelect;
+export type GoalMovement = typeof goalMovements.$inferSelect;
 export type Settings = typeof settings.$inferSelect;

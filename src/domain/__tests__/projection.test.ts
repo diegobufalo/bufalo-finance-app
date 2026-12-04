@@ -1,5 +1,7 @@
 import type { LedgerRow } from '../balance';
 import {
+  dailyProjection,
+  firstNegative,
   monthlyProjection,
   type ProjectionInput,
   type ProjectionRule,
@@ -143,5 +145,120 @@ describe('volume', () => {
     const months = monthlyProjection(input, 12);
     expect(months).toHaveLength(12);
     expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe('fatura do cartão na projeção', () => {
+  const card = {
+    id: 'card',
+    currency: 'BRL',
+    openingBalanceMinor: 0,
+    type: 'BANK_CREDIT',
+    closingDay: 5,
+    dueDay: 12,
+    invoicesSince: '2026-06',
+  };
+  const checking = { id: 'a', currency: 'BRL', openingBalanceMinor: 1000, type: 'BANK_CHECKING' };
+
+  it('compra no cartão sai da conta só no vencimento da fatura', () => {
+    const base = input({
+      accounts: [checking, card],
+      ledger: [tx({ accountId: 'card', amountMinor: 300, occurredOn: '2026-06-10' })],
+    });
+    expect(projectedBalances(base, '2026-07-11').get('a')).toBe(1000);
+    expect(projectedBalances(base, '2026-07-12').get('a')).toBe(700);
+    expect(projectedBalances(base, '2026-07-12').get('card')).toBe(0);
+  });
+
+  it('assinatura recorrente no cartão entra na fatura do mês dela', () => {
+    const base = input({
+      accounts: [checking, card],
+      rules: [rule({ accountId: 'card', startDate: '2026-06-20', amountMinor: 50 })],
+    });
+    expect(projectedBalances(base, '2026-07-12').get('a')).toBe(950);
+    expect(projectedBalances(base, '2026-08-12').get('a')).toBe(900);
+  });
+
+  it('pagamento agendado não é descontado duas vezes', () => {
+    const base = input({
+      accounts: [checking, card],
+      ledger: [
+        tx({ accountId: 'card', amountMinor: 300, occurredOn: '2026-06-10' }),
+        tx({
+          accountId: 'a',
+          transferAccountId: 'card',
+          type: 'TRANSFER',
+          status: 'PROJECTED',
+          amountMinor: 300,
+          occurredOn: '2026-07-10',
+          invoiceMonth: '2026-07',
+        }),
+      ],
+    });
+    expect(projectedBalances(base, '2026-07-31').get('a')).toBe(700);
+  });
+
+  it('sem conta para pagar, a fatura não sai de lugar nenhum', () => {
+    const base = input({
+      accounts: [{ ...card }],
+      ledger: [tx({ accountId: 'card', amountMinor: 300, occurredOn: '2026-06-10' })],
+    });
+    expect(projectedBalances(base, '2026-07-31').get('card')).toBe(-300);
+  });
+
+  it('a projeção mensal soma só as contas escolhidas', () => {
+    const base = input({
+      accounts: [checking, card],
+      ledger: [tx({ accountId: 'card', amountMinor: 300, occurredOn: '2026-06-10' })],
+    });
+    const [jun, jul] = monthlyProjection(base, 2, (a) => a.type !== 'BANK_CREDIT');
+    expect(jun.totals.get('BRL')).toBe(1000);
+    expect(jul.totals.get('BRL')).toBe(700);
+  });
+});
+
+describe('dailyProjection', () => {
+  const card = {
+    id: 'card',
+    currency: 'BRL',
+    openingBalanceMinor: 0,
+    type: 'BANK_CREDIT',
+    closingDay: 5,
+    dueDay: 12,
+    invoicesSince: '2026-06',
+  };
+  const base = input({
+    accounts: [
+      { id: 'a', currency: 'BRL', openingBalanceMinor: 1000, type: 'BANK_CHECKING' },
+      card,
+    ],
+    ledger: [
+      tx({ amountMinor: 100, status: 'PROJECTED', occurredOn: '2026-06-10' }),
+      tx({ amountMinor: 200, status: 'PROJECTED', occurredOn: '2026-06-20' }),
+      tx({ accountId: 'card', amountMinor: 900, occurredOn: '2026-06-10' }),
+    ],
+    rules: [rule({ startDate: '2026-06-25', amountMinor: 50 })],
+  });
+
+  it('cada dia bate com projectedBalances', () => {
+    const daily = dailyProjection(base, '2026-07-31');
+    expect(daily[0].date).toBe(TODAY);
+    for (const day of daily) {
+      expect(day.balances).toEqual(projectedBalances(base, day.date));
+    }
+  });
+
+  it('acha o primeiro dia negativo', () => {
+    const daily = dailyProjection(base, '2026-07-31');
+    expect(firstNegative(daily, ['a'])).toEqual({
+      accountId: 'a',
+      date: '2026-07-12',
+      balanceMinor: 1000 - 100 - 200 - 50 - 900,
+    });
+    expect(firstNegative(daily, [])).toBeNull();
+  });
+
+  it('sem dias à frente, só hoje', () => {
+    expect(dailyProjection(base, TODAY)).toHaveLength(1);
   });
 });

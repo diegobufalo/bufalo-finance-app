@@ -28,6 +28,13 @@ export function formatSigned(
   return `${sign} ${formatMoney(Math.abs(amountMinor), currency, locale)}`;
 }
 
+export const HIDDEN_DIGITS = '•••••';
+
+/** Valor oculto: mantém o símbolo da moeda e troca os números por pontos. Ex.: "R$ •••••". */
+export function formatHiddenMoney(currency: CurrencyCode, locale = 'pt-BR'): string {
+  return formatMoney(0, currency, locale).replace(/\d[\d.,]*/, HIDDEN_DIGITS);
+}
+
 /**
  * Valor digitado no campo de dinheiro: cada dígito entra pela direita, como na maquininha
  * ("1", "12", "123" viram 0,01 / 0,12 / 1,23).

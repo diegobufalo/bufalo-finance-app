@@ -1,14 +1,17 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { SecondaryButton } from '@/components/form';
 import { useTranslation } from 'react-i18next';
 import { IncomeExpenseBars, ShareBar } from '@/components/charts';
 import { Chip, MonthStepper } from '@/components/filters';
-import { Card, Row, ScrollScreen, SectionTitle, Txt } from '@/components/ui';
+import { Card, Row, ScrollScreen, SectionTitle, Stack, Txt } from '@/components/ui';
 import { useCategoryMap, useProjectionInput } from '@/db/queries';
+import { isInvestment } from '@/domain/balance';
 import { CURRENCY_CODES, type CurrencyCode } from '@/domain/currency';
 import { monthKey, todayISO } from '@/domain/dates';
 import { initialPeriod, type Period } from '@/domain/period';
 import { monthlyProjection } from '@/domain/projection';
-import { expensesByCategory, monthlyEvolution } from '@/domain/reports';
+import { compareWithAverage, expensesByCategory, monthlyEvolution } from '@/domain/reports';
 import { useFormat } from '@/i18n';
 
 export default function ReportsScreen() {
@@ -33,11 +36,25 @@ export default function ReportsScreen() {
     () => expensesByCategory(confirmed, monthKey(period.ref), currency),
     [confirmed, period.ref, currency],
   );
+  // Maiores variações contra a média: só as que mudam pelo menos 20% e 10 unidades da moeda.
+  const variations = useMemo(
+    () =>
+      compareWithAverage(confirmed, monthKey(period.ref), currency, todayISO())
+        .filter(
+          (v) => Math.abs(v.diffMinor) >= 1000 && (v.ratio === null || Math.abs(v.ratio) >= 0.2),
+        )
+        .slice(0, 4),
+    [confirmed, period.ref, currency],
+  );
   const evolution = useMemo(
     () => monthlyEvolution(confirmed, period.ref, 6, currency),
     [confirmed, period.ref, currency],
   );
-  const projection = useMemo(() => monthlyProjection(input, 12), [input]);
+  const projection = useMemo(
+    () =>
+      monthlyProjection({ ...input, accounts: input.accounts.filter((a) => !isInvestment(a)) }, 12),
+    [input],
+  );
 
   return (
     <ScrollScreen bottomInset={32}>
@@ -67,6 +84,36 @@ export default function ReportsScreen() {
         })}
       </Card>
 
+      {variations.length > 0 ? (
+        <>
+          <SectionTitle>{t('reports.vsAverage')}</SectionTitle>
+          <Card style={{ gap: 12 }}>
+            {variations.map((v) => {
+              const cat = v.categoryId ? categories.get(v.categoryId) : undefined;
+              const up = v.diffMinor > 0;
+              return (
+                <Row key={v.categoryId ?? 'none'} $between $gap={8}>
+                  <Stack $flex>
+                    <Txt numberOfLines={1}>{cat?.name ?? t('reports.noCategory')}</Txt>
+                    <Txt $variant="caption">
+                      {v.ratio === null
+                        ? t('reports.newThisMonth')
+                        : t(up ? 'reports.aboveAverage' : 'reports.belowAverage', {
+                            percent: Math.round(Math.abs(v.ratio) * 100),
+                            amount: f.money(v.expectedMinor, currency),
+                          })}
+                    </Txt>
+                  </Stack>
+                  <Txt $bold $tone={up ? 'expense' : 'income'}>
+                    {f.signed(v.diffMinor, currency)}
+                  </Txt>
+                </Row>
+              );
+            })}
+          </Card>
+        </>
+      ) : null}
+
       <SectionTitle>{t('reports.evolution')}</SectionTitle>
       <Card>
         <IncomeExpenseBars
@@ -80,6 +127,12 @@ export default function ReportsScreen() {
           }
         />
       </Card>
+
+      <SecondaryButton
+        icon="sparkles-outline"
+        title={t('review.open')}
+        onPress={() => router.push('/review')}
+      />
 
       <SectionTitle>{t('reports.projection')}</SectionTitle>
       <Card>

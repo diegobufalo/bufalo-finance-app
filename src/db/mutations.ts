@@ -1,18 +1,29 @@
 import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
-import { assertTransferAllowed, defaultStatusFor } from '@/domain/balance';
+import type { AssetKind } from '@/domain/assets';
+import { type AccountType, assertTransferAllowed, defaultStatusFor } from '@/domain/balance';
+import type { GoalKind } from '@/domain/goals';
+import type { ImportItem } from '@/domain/ofx';
 import type { CurrencyCode } from '@/domain/currency';
 import { type ISODate, todayISO } from '@/domain/dates';
+import { cardInstallmentPlan, invoiceMonthFor } from '@/domain/invoice';
 import { type Frequency, occurrenceId, occurrenceIndex, splitRule } from '@/domain/recurrence';
+import { type SplitPart, splitError } from '@/domain/splits';
 import { uuid } from '@/lib/uuid';
 import { db } from './client';
 import { occurrenceDescription } from './recurrence';
 import {
   accounts,
+  assets,
+  assetValuations,
+  budgets,
   categories,
+  goalMovements,
+  goals,
   recurrenceRules,
   type Settings,
   settings,
   transactions,
+  transactionSplits,
 } from './schema';
 
 /**
@@ -35,36 +46,90 @@ export type TransactionInput = {
   occurredOn: ISODate;
   /** Sem status, data até hoje vira CONFIRMED e data futura vira PROJECTED. */
   status?: 'CONFIRMED' | 'PROJECTED';
+  /** Divisão em categorias (duas partes ou mais); a categoria do lançamento é ignorada. */
+  splits?: SplitPart[] | null;
+  /**
+   * Fatura ('yyyy-MM') de um pagamento de cartão. Em compra no cartão, sem valor, sai da
+   * data da compra e do dia de fechamento.
+   */
+  invoiceMonth?: string | null;
+  /** Patrimônio a que o lançamento se refere. */
+  assetId?: string | null;
 };
+
+function hasSplits(input: TransactionInput): boolean {
+  return input.type !== 'TRANSFER' && !!input.splits && input.splits.length > 0;
+}
+
+/** Troca as partes de um lançamento pelas de `input` (as antigas ficam como excluídas). */
+function writeSplits(t: Tx, transactionId: string, input: TransactionInput) {
+  t.update(transactionSplits)
+    .set({ deletedAt: now(), updatedAt: now() })
+    .where(
+      and(eq(transactionSplits.transactionId, transactionId), isNull(transactionSplits.deletedAt)),
+    )
+    .run();
+  if (!hasSplits(input)) return;
+  for (const part of input.splits!) {
+    t.insert(transactionSplits)
+      .values({
+        id: uuid(),
+        transactionId,
+        categoryId: part.categoryId!,
+        amountMinor: part.amountMinor,
+      })
+      .run();
+  }
+}
 
 function transactionFields(t: Tx, input: TransactionInput) {
   const isTransfer = input.type === 'TRANSFER';
+  const ids = [input.accountId, input.transferAccountId ?? ''];
+  const rows = t.select().from(accounts).where(inArray(accounts.id, ids)).all();
+  const from = rows.find((a) => a.id === input.accountId);
+  const to = rows.find((a) => a.id === input.transferAccountId);
   if (isTransfer) {
-    const ids = [input.accountId, input.transferAccountId ?? ''];
-    const rows = t.select().from(accounts).where(inArray(accounts.id, ids)).all();
-    const from = rows.find((a) => a.id === input.accountId);
-    const to = rows.find((a) => a.id === input.transferAccountId);
     if (!from || !to || from.id === to.id) throw new Error('Invalid transfer accounts');
     assertTransferAllowed(from, to);
+  }
+  if (hasSplits(input)) {
+    const err = splitError(input.amountMinor, input.splits!);
+    if (err) throw new Error(`Invalid split: ${err}`);
   }
   return {
     type: input.type,
     accountId: input.accountId,
     transferAccountId: isTransfer ? (input.transferAccountId ?? null) : null,
-    categoryId: isTransfer ? null : (input.categoryId ?? null),
+    categoryId: isTransfer || hasSplits(input) ? null : (input.categoryId ?? null),
     amountMinor: input.amountMinor,
     currency: input.currency,
     description: input.description ?? null,
     occurredOn: input.occurredOn,
     status: input.status ?? defaultStatusFor(input.occurredOn, todayISO()),
+    invoiceMonth: invoiceMonthOf(input, from, isTransfer ? to : undefined),
+    assetId: isTransfer ? null : (input.assetId ?? null),
   };
+}
+
+/** Fatura do lançamento: compra no cartão ou pagamento feito para um cartão. */
+function invoiceMonthOf(
+  input: TransactionInput,
+  from: { type: string; closingDay: number | null } | undefined,
+  to: { type: string } | undefined,
+): string | null {
+  if (to?.type === 'BANK_CREDIT') return input.invoiceMonth ?? null;
+  if (from?.type === 'BANK_CREDIT')
+    return input.invoiceMonth ?? invoiceMonthFor(input.occurredOn, from.closingDay);
+  return null;
 }
 
 /** Lembra a última conta e categoria usadas, para pré-selecionar no próximo lançamento. */
 function rememberSelection(t: Tx, input: TransactionInput) {
   const patch: Partial<Settings> = { lastAccountId: input.accountId, updatedAt: now() };
-  if (input.type === 'EXPENSE') patch.lastExpenseCategoryId = input.categoryId ?? null;
-  if (input.type === 'INCOME') patch.lastIncomeCategoryId = input.categoryId ?? null;
+  if (!hasSplits(input)) {
+    if (input.type === 'EXPENSE') patch.lastExpenseCategoryId = input.categoryId ?? null;
+    if (input.type === 'INCOME') patch.lastIncomeCategoryId = input.categoryId ?? null;
+  }
   t.update(settings).set(patch).where(eq(settings.id, SETTINGS_ID)).run();
 }
 
@@ -74,6 +139,7 @@ export async function createTransaction(input: TransactionInput): Promise<string
     t.insert(transactions)
       .values({ id, ...transactionFields(t, input) })
       .run();
+    writeSplits(t, id, input);
     rememberSelection(t, input);
   });
   return id;
@@ -85,14 +151,21 @@ export async function updateTransaction(id: string, input: TransactionInput): Pr
       .set({ ...transactionFields(t, input), updatedAt: now() })
       .where(eq(transactions.id, id))
       .run();
+    writeSplits(t, id, input);
   });
 }
 
 export async function deleteTransaction(id: string): Promise<void> {
-  await db
-    .update(transactions)
-    .set({ deletedAt: now(), updatedAt: now() })
-    .where(eq(transactions.id, id));
+  db.transaction((t) => {
+    t.update(transactions)
+      .set({ deletedAt: now(), updatedAt: now() })
+      .where(eq(transactions.id, id))
+      .run();
+    t.update(transactionSplits)
+      .set({ deletedAt: now(), updatedAt: now() })
+      .where(and(eq(transactionSplits.transactionId, id), isNull(transactionSplits.deletedAt)))
+      .run();
+  });
 }
 
 /**
@@ -121,10 +194,73 @@ export async function unconfirmTransaction(id: string): Promise<void> {
     .where(eq(transactions.id, id));
 }
 
+/**
+ * Grava lançamentos importados de um extrato. O que já foi importado (mesmo `externalId`)
+ * é ignorado; o que casa com um previsto confirma esse previsto com a data e o valor do
+ * extrato. Em cartão, `invoiceMonth` põe tudo na fatura do arquivo. Devolve quantos
+ * lançamentos foram criados e quantos previstos foram confirmados.
+ */
+export function importStatement(
+  accountId: string,
+  currency: CurrencyCode,
+  items: readonly ImportItem[],
+  invoiceMonth: string | null,
+): { created: number; confirmed: number } {
+  let created = 0;
+  let confirmed = 0;
+  db.transaction((t) => {
+    const existing = new Set(
+      t
+        .select({ id: transactions.externalId })
+        .from(transactions)
+        .where(and(eq(transactions.accountId, accountId), isNull(transactions.deletedAt)))
+        .all()
+        .map((r) => r.id),
+    );
+    for (const item of items) {
+      if (existing.has(item.externalId)) continue;
+      existing.add(item.externalId);
+      if (item.projectedId) {
+        t.update(transactions)
+          .set({
+            status: 'CONFIRMED',
+            occurredOn: item.date,
+            amountMinor: item.amountMinor,
+            externalId: item.externalId,
+            ...(invoiceMonth ? { invoiceMonth } : {}),
+            updatedAt: now(),
+          })
+          .where(eq(transactions.id, item.projectedId))
+          .run();
+        confirmed++;
+        continue;
+      }
+      t.insert(transactions)
+        .values({
+          id: uuid(),
+          accountId,
+          type: item.type,
+          status: 'CONFIRMED',
+          amountMinor: item.amountMinor,
+          currency,
+          description: item.description || null,
+          occurredOn: item.date,
+          categoryId: item.categoryId,
+          assetId: item.assetId,
+          externalId: item.externalId,
+          invoiceMonth,
+        })
+        .run();
+      created++;
+    }
+  });
+  return { created, confirmed };
+}
+
 // ===== ACCOUNTS =====
 export type AccountInput = {
   name: string;
-  type: 'WALLET' | 'BANK_CHECKING' | 'BANK_CREDIT';
+  type: AccountType;
   currency: CurrencyCode;
   color?: string | null;
   icon?: string | null;
@@ -132,6 +268,7 @@ export type AccountInput = {
   creditLimitMinor?: number | null;
   closingDay?: number | null;
   dueDay?: number | null;
+  paymentAccountId?: string | null;
 };
 
 function accountFields(input: AccountInput) {
@@ -146,12 +283,15 @@ function accountFields(input: AccountInput) {
     creditLimitMinor: isCredit ? (input.creditLimitMinor ?? null) : null,
     closingDay: isCredit ? (input.closingDay ?? null) : null,
     dueDay: isCredit ? (input.dueDay ?? null) : null,
+    paymentAccountId: isCredit ? (input.paymentAccountId ?? null) : null,
   };
 }
 
 export async function createAccount(input: AccountInput): Promise<string> {
   const id = uuid();
-  await db.insert(accounts).values({ id, ...accountFields(input) });
+  const invoicesSince =
+    input.type === 'BANK_CREDIT' ? invoiceMonthFor(todayISO(), input.closingDay ?? null) : null;
+  await db.insert(accounts).values({ id, ...accountFields(input), invoicesSince });
   return id;
 }
 
@@ -160,6 +300,7 @@ export async function updateAccount(id: string, input: AccountInput): Promise<vo
     .update(accounts)
     .set({ ...accountFields(input), updatedAt: now() })
     .where(eq(accounts.id, id));
+  startInvoiceTracking();
 }
 
 export async function setAccountArchived(id: string, archived: boolean): Promise<void> {
@@ -222,6 +363,7 @@ export type RecurrenceInput = {
   endDate?: ISODate | null;
   count?: number | null;
   autoConfirm?: boolean;
+  assetId?: string | null;
 };
 
 function ruleFields(input: RecurrenceInput) {
@@ -238,6 +380,7 @@ function ruleFields(input: RecurrenceInput) {
     endDate: input.endDate ?? null,
     count: input.count ?? null,
     autoConfirm: input.autoConfirm ?? false,
+    assetId: input.assetId ?? null,
   };
 }
 
@@ -373,6 +516,7 @@ export async function editOccurrence(
       description: input.description ?? null,
       amountMinor: input.amountMinor,
       currency: input.currency,
+      assetId: input.assetId ?? null,
     };
 
     let targetId = ruleId;
@@ -512,6 +656,7 @@ export async function confirmOccurrence(ruleId: string, date: ISODate): Promise<
         currency: rule.currency,
         description: occurrenceDescription(rule, index),
         occurredOn,
+        assetId: rule.assetId,
       })
       .run();
   });
@@ -545,6 +690,7 @@ export async function createInstallments(
       accountId: input.accountId,
       categoryId: input.categoryId ?? null,
       type: input.type,
+      assetId: input.assetId ?? null,
       status: defaultStatusFor(input.startDate, todayISO()),
       amountMinor: first,
       currency: input.currency,
@@ -555,13 +701,369 @@ export async function createInstallments(
   return ruleId;
 }
 
+export type InstallmentScope = 'one' | 'following' | 'all';
+
+/**
+ * Compra parcelada no cartão: grava todas as parcelas já confirmadas, cada uma na sua fatura,
+ * para o limite do cartão descontar a compra inteira desde o primeiro dia.
+ */
+export async function createCardInstallments(
+  input: Omit<TransactionInput, 'type' | 'splits' | 'status' | 'invoiceMonth'> & {
+    installments: number;
+  },
+): Promise<string> {
+  const groupId = uuid();
+  db.transaction((t) => {
+    const [card] = t.select().from(accounts).where(eq(accounts.id, input.accountId)).all();
+    if (!card || card.type !== 'BANK_CREDIT') throw new Error('Not a credit card');
+    const plan = cardInstallmentPlan(
+      input.occurredOn,
+      input.amountMinor,
+      input.installments,
+      card.closingDay,
+    );
+    for (const p of plan) {
+      t.insert(transactions)
+        .values({
+          id: uuid(),
+          type: 'EXPENSE',
+          status: 'CONFIRMED',
+          accountId: input.accountId,
+          categoryId: input.categoryId ?? null,
+          amountMinor: p.amountMinor,
+          currency: input.currency,
+          description: input.description ?? null,
+          occurredOn: p.occurredOn,
+          invoiceMonth: p.invoiceMonth,
+          assetId: input.assetId ?? null,
+          installmentGroupId: groupId,
+          installmentIndex: p.index,
+          installmentCount: input.installments,
+        })
+        .run();
+    }
+    rememberSelection(t, { ...input, type: 'EXPENSE' });
+  });
+  return groupId;
+}
+
+/** Parcelas do grupo de `id` alcançadas pelo escopo, sem as excluídas. */
+function installmentsInScope(t: Tx, id: string, scope: InstallmentScope) {
+  const [row] = t.select().from(transactions).where(eq(transactions.id, id)).all();
+  if (!row?.installmentGroupId || scope === 'one') return row ? [row] : [];
+  return t
+    .select()
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.installmentGroupId, row.installmentGroupId),
+        isNull(transactions.deletedAt),
+        scope === 'following'
+          ? gte(transactions.installmentIndex, row.installmentIndex ?? 0)
+          : undefined,
+      ),
+    )
+    .all();
+}
+
+/**
+ * Altera parcelas de uma compra no cartão. Conta, categoria, descrição e valor vão para todas
+ * as parcelas do escopo; a data só muda na parcela editada.
+ */
+export async function editInstallments(
+  scope: InstallmentScope,
+  id: string,
+  input: TransactionInput,
+): Promise<void> {
+  db.transaction((t) => {
+    for (const row of installmentsInScope(t, id, scope)) {
+      const own = row.id === id;
+      t.update(transactions)
+        .set({
+          accountId: input.accountId,
+          categoryId: input.categoryId ?? null,
+          description: input.description ?? null,
+          amountMinor: input.amountMinor,
+          currency: input.currency,
+          assetId: input.assetId ?? null,
+          ...(own ? { occurredOn: input.occurredOn } : {}),
+          updatedAt: now(),
+        })
+        .where(eq(transactions.id, row.id))
+        .run();
+    }
+  });
+}
+
+export async function deleteInstallments(scope: InstallmentScope, id: string): Promise<void> {
+  db.transaction((t) => {
+    for (const row of installmentsInScope(t, id, scope)) {
+      t.update(transactions)
+        .set({ deletedAt: now(), updatedAt: now() })
+        .where(eq(transactions.id, row.id))
+        .run();
+    }
+  });
+}
+
+/**
+ * Cartão sem fatura inicial (cadastrado antes do controle de faturas, ou que acabou de virar
+ * cartão) passa a ser acompanhado a partir da fatura aberta hoje: as anteriores contam como
+ * quitadas.
+ */
+export function startInvoiceTracking(today: ISODate = todayISO()): void {
+  db.transaction((t) => {
+    const cards = t
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.type, 'BANK_CREDIT'), isNull(accounts.invoicesSince)))
+      .all();
+    for (const c of cards) {
+      t.update(accounts)
+        .set({ invoicesSince: invoiceMonthFor(today, c.closingDay), updatedAt: now() })
+        .where(eq(accounts.id, c.id))
+        .run();
+    }
+  });
+}
+
+export type InvoicePaymentInput = {
+  cardId: string;
+  month: string;
+  fromAccountId: string;
+  amountMinor: number;
+  occurredOn: ISODate;
+  description?: string | null;
+};
+
+/** Pagamento (total ou parcial) de uma fatura: transferência da conta escolhida para o cartão. */
+export async function payInvoice(input: InvoicePaymentInput): Promise<string> {
+  const [card] = await db.select().from(accounts).where(eq(accounts.id, input.cardId));
+  if (!card) throw new Error('Card not found');
+  return createTransaction({
+    type: 'TRANSFER',
+    accountId: input.fromAccountId,
+    transferAccountId: input.cardId,
+    amountMinor: input.amountMinor,
+    currency: card.currency as CurrencyCode,
+    description: input.description ?? null,
+    occurredOn: input.occurredOn,
+    invoiceMonth: input.month,
+  });
+}
+
+// ===== ASSETS =====
+export type AssetInput = {
+  name: string;
+  kind: AssetKind;
+  currency: CurrencyCode;
+  color?: string | null;
+  icon?: string | null;
+};
+
+function assetFields(input: AssetInput) {
+  return {
+    name: input.name,
+    kind: input.kind,
+    currency: input.currency,
+    color: input.color ?? null,
+    icon: input.icon ?? null,
+  };
+}
+
+/** Cria o patrimônio com o primeiro valor (se informado). */
+export async function createAsset(
+  input: AssetInput,
+  initial?: { valueMinor: number; valuedOn: ISODate },
+): Promise<string> {
+  const id = uuid();
+  db.transaction((t) => {
+    t.insert(assets)
+      .values({ id, ...assetFields(input) })
+      .run();
+    if (initial)
+      t.insert(assetValuations)
+        .values({ id: uuid(), assetId: id, ...initial })
+        .run();
+  });
+  return id;
+}
+
+export async function updateAsset(id: string, input: AssetInput): Promise<void> {
+  await db
+    .update(assets)
+    .set({ ...assetFields(input), updatedAt: now() })
+    .where(eq(assets.id, id));
+}
+
+/** Vendido ou dado baixa: sai das listas e do patrimônio, com o histórico guardado. */
+export async function setAssetArchived(id: string, archived: boolean): Promise<void> {
+  await db.update(assets).set({ archived, updatedAt: now() }).where(eq(assets.id, id));
+}
+
+export async function addValuation(
+  assetId: string,
+  valueMinor: number,
+  valuedOn: ISODate,
+): Promise<string> {
+  const id = uuid();
+  await db.insert(assetValuations).values({ id, assetId, valueMinor, valuedOn });
+  return id;
+}
+
+export async function deleteValuation(id: string): Promise<void> {
+  await db
+    .update(assetValuations)
+    .set({ deletedAt: now(), updatedAt: now() })
+    .where(eq(assetValuations.id, id));
+}
+
+// ===== BUDGETS =====
+export type BudgetInput = {
+  categoryId: string;
+  currency: CurrencyCode;
+  amountMinor: number;
+  /** Mês em que o orçamento foi definido ('yyyy-MM'). */
+  month: string;
+  /** 'always' = vale todo mês a partir de `month`; 'month' = só em `month`. */
+  scope: 'always' | 'month';
+  rollover?: boolean;
+};
+
+/** Define o orçamento da categoria: troca a linha existente do mesmo escopo, se houver. */
+export async function saveBudget(input: BudgetInput): Promise<string> {
+  const target = input.scope === 'month' ? input.month : null;
+  let id = '';
+  db.transaction((t) => {
+    const [existing] = t
+      .select()
+      .from(budgets)
+      .where(
+        and(
+          eq(budgets.categoryId, input.categoryId),
+          eq(budgets.currency, input.currency),
+          target ? eq(budgets.month, target) : isNull(budgets.month),
+          isNull(budgets.deletedAt),
+        ),
+      )
+      .all();
+    const rollover = input.scope === 'always' ? (input.rollover ?? false) : false;
+    if (existing) {
+      id = existing.id;
+      t.update(budgets)
+        .set({ amountMinor: input.amountMinor, rollover, updatedAt: now() })
+        .where(eq(budgets.id, existing.id))
+        .run();
+      return;
+    }
+    id = uuid();
+    t.insert(budgets)
+      .values({
+        id,
+        categoryId: input.categoryId,
+        currency: input.currency,
+        amountMinor: input.amountMinor,
+        month: target,
+        startMonth: input.month,
+        rollover,
+      })
+      .run();
+  });
+  return id;
+}
+
+export async function deleteBudget(id: string): Promise<void> {
+  await db.update(budgets).set({ deletedAt: now(), updatedAt: now() }).where(eq(budgets.id, id));
+}
+
+/** Guarda os avisos de orçamento já mostrados; só os do mês atual ficam. */
+export async function markBudgetAlertsSent(keys: string[], month: string): Promise<void> {
+  const [row] = await db.select().from(settings).where(eq(settings.id, SETTINGS_ID));
+  const previous: string[] = row?.budgetAlertsSent ? JSON.parse(row.budgetAlertsSent) : [];
+  const kept = [...previous, ...keys].filter((k) => k.startsWith(`${month}:`));
+  await db
+    .update(settings)
+    .set({ budgetAlertsSent: JSON.stringify([...new Set(kept)]), updatedAt: now() })
+    .where(eq(settings.id, SETTINGS_ID));
+}
+
+// ===== GOALS =====
+export type GoalInput = {
+  name: string;
+  kind: GoalKind;
+  accountId: string | null;
+  sourceAccountId?: string | null;
+  currency: CurrencyCode;
+  monthlyContributionMinor?: number | null;
+  targetMinor?: number | null;
+  targetDate?: ISODate | null;
+  emergencyMonths?: number | null;
+};
+
+function goalFields(input: GoalInput) {
+  return {
+    name: input.name,
+    kind: input.kind,
+    accountId: input.accountId,
+    sourceAccountId: input.sourceAccountId ?? null,
+    currency: input.currency,
+    monthlyContributionMinor: input.monthlyContributionMinor || null,
+    targetMinor: input.targetMinor || null,
+    targetDate: input.targetDate ?? null,
+    emergencyMonths: input.kind === 'EMERGENCY' ? (input.emergencyMonths ?? null) : null,
+  };
+}
+
+export async function createGoal(input: GoalInput): Promise<string> {
+  const id = uuid();
+  await db.insert(goals).values({ id, ...goalFields(input) });
+  return id;
+}
+
+export async function updateGoal(id: string, input: GoalInput): Promise<void> {
+  await db
+    .update(goals)
+    .set({ ...goalFields(input), updatedAt: now() })
+    .where(eq(goals.id, id));
+}
+
+export async function setGoalArchived(id: string, archived: boolean): Promise<void> {
+  await db.update(goals).set({ archived, updatedAt: now() }).where(eq(goals.id, id));
+}
+
+export async function setGoalMonthly(id: string, monthlyContributionMinor: number): Promise<void> {
+  await db
+    .update(goals)
+    .set({ monthlyContributionMinor: monthlyContributionMinor || null, updatedAt: now() })
+    .where(eq(goals.id, id));
+}
+
+/** Guarda (positivo) ou retira (negativo) dinheiro de uma caixinha. */
+export async function addGoalMovement(
+  goalId: string,
+  amountMinor: number,
+  occurredOn: ISODate,
+): Promise<string> {
+  const id = uuid();
+  await db.insert(goalMovements).values({ id, goalId, amountMinor, occurredOn });
+  return id;
+}
+
 // ===== SETTINGS =====
 export const SETTINGS_ID = 'app';
 
 export type SettingsPatch = Partial<
   Pick<
     Settings,
-    'currency' | 'locale' | 'theme' | 'onboardingDone' | 'lockEnabled' | 'remindersEnabled'
+    | 'currency'
+    | 'locale'
+    | 'theme'
+    | 'onboardingDone'
+    | 'lockEnabled'
+    | 'remindersEnabled'
+    | 'hideAmounts'
+    | 'budgetIncludesProjected'
+    | 'spendableIncludesBudget'
   >
 >;
 

@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { ASSET_KINDS } from './assets';
+import { ACCOUNT_TYPES } from './balance';
+import { GOAL_KINDS } from './goals';
 
 /**
  * Formato do arquivo de backup: um JSON com a versão do formato e todas as linhas de cada
@@ -6,7 +9,7 @@ import { z } from 'zod';
  * Datas de auditoria vão em milissegundos.
  */
 export const BACKUP_FORMAT = 'bufalo-finance-backup';
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 3;
 
 const audit = {
   id: z.string().min(1),
@@ -18,7 +21,7 @@ const audit = {
 const accountRow = z.object({
   ...audit,
   name: z.string(),
-  type: z.enum(['WALLET', 'BANK_CHECKING', 'BANK_CREDIT']),
+  type: z.enum(ACCOUNT_TYPES),
   currency: z.string(),
   color: z.string().nullable(),
   icon: z.string().nullable(),
@@ -26,6 +29,8 @@ const accountRow = z.object({
   creditLimitMinor: z.number().int().nullable(),
   closingDay: z.number().int().nullable(),
   dueDay: z.number().int().nullable(),
+  paymentAccountId: z.string().nullable().default(null),
+  invoicesSince: z.string().nullable().default(null),
   archived: z.boolean(),
 });
 
@@ -56,6 +61,7 @@ const ruleRow = z.object({
   active: z.boolean(),
   // Backups anteriores a esta opção não têm o campo.
   autoConfirm: z.boolean().default(false),
+  assetId: z.string().nullable().default(null),
 });
 
 const transactionRow = z.object({
@@ -73,17 +79,84 @@ const transactionRow = z.object({
   description: z.string().nullable(),
   occurredOn: z.string(),
   externalId: z.string().nullable(),
+  invoiceMonth: z.string().nullable().default(null),
+  installmentGroupId: z.string().nullable().default(null),
+  installmentIndex: z.number().int().nullable().default(null),
+  installmentCount: z.number().int().nullable().default(null),
+  assetId: z.string().nullable().default(null),
 });
 
+const assetRow = z.object({
+  ...audit,
+  name: z.string(),
+  kind: z.enum(ASSET_KINDS),
+  currency: z.string(),
+  color: z.string().nullable(),
+  icon: z.string().nullable(),
+  archived: z.boolean(),
+});
+
+const budgetRow = z.object({
+  ...audit,
+  categoryId: z.string(),
+  currency: z.string(),
+  amountMinor: z.number().int(),
+  month: z.string().nullable(),
+  startMonth: z.string(),
+  rollover: z.boolean(),
+});
+
+const goalRow = z.object({
+  ...audit,
+  name: z.string(),
+  kind: z.enum(GOAL_KINDS),
+  accountId: z.string().nullable(),
+  sourceAccountId: z.string().nullable(),
+  currency: z.string(),
+  monthlyContributionMinor: z.number().int().nullable(),
+  targetMinor: z.number().int().nullable(),
+  targetDate: z.string().nullable(),
+  emergencyMonths: z.number().int().nullable(),
+  archived: z.boolean(),
+});
+
+const goalMovementRow = z.object({
+  ...audit,
+  goalId: z.string(),
+  amountMinor: z.number().int(),
+  occurredOn: z.string(),
+});
+
+const valuationRow = z.object({
+  ...audit,
+  assetId: z.string(),
+  valueMinor: z.number().int(),
+  valuedOn: z.string(),
+});
+
+const splitRow = z.object({
+  ...audit,
+  transactionId: z.string(),
+  categoryId: z.string(),
+  amountMinor: z.number().int(),
+});
+
+// A versão 1 não tem as tabelas mais novas; elas entram vazias.
 export const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
-  version: z.literal(BACKUP_VERSION),
+  version: z.union([z.literal(1), z.literal(2), z.literal(BACKUP_VERSION)]),
   exportedAt: z.string(),
   data: z.object({
     accounts: z.array(accountRow),
     categories: z.array(categoryRow),
     recurrenceRules: z.array(ruleRow),
     transactions: z.array(transactionRow),
+    transactionSplits: z.array(splitRow).default([]),
+    assets: z.array(assetRow).default([]),
+    assetValuations: z.array(valuationRow).default([]),
+    budgets: z.array(budgetRow).default([]),
+    goals: z.array(goalRow).default([]),
+    goalMovements: z.array(goalMovementRow).default([]),
   }),
 });
 

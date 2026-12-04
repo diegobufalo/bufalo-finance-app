@@ -3,6 +3,7 @@ import {
   emptyFilter,
   type Entry,
   entryState,
+  focusCategory,
   matchesFilter,
   NO_CATEGORY,
   normalizeSearch,
@@ -56,6 +57,40 @@ describe('matchesFilter', () => {
     expect(ids({ categoryId: 'food' })).toEqual(['d', 'n']);
     expect(ids({ categoryId: NO_CATEGORY })).toEqual(['l']);
     expect(ids({ accountId: 'b' })).toEqual(['n']);
+  });
+});
+
+describe('lançamento dividido', () => {
+  const split = entry({
+    id: 's',
+    categoryId: null,
+    amountMinor: 1000,
+    splits: [
+      { categoryId: 'food', amountMinor: 700 },
+      { categoryId: 'home', amountMinor: 300 },
+    ],
+  });
+
+  it('aparece no filtro de cada categoria da divisão', () => {
+    expect(matchesFilter(split, { ...emptyFilter, categoryId: 'home' }, TODAY)).toBe(true);
+    expect(matchesFilter(split, { ...emptyFilter, categoryId: 'food' }, TODAY)).toBe(true);
+    expect(matchesFilter(split, { ...emptyFilter, categoryId: NO_CATEGORY }, TODAY)).toBe(false);
+  });
+
+  it('divide o valor entre as categorias no detalhamento', () => {
+    const [b] = breakdown([split, entry({ id: 'f', amountMinor: 100 })], TODAY);
+    expect(b.totalMinor).toBe(1100);
+    expect(b.count).toBe(2);
+    expect(b.byCategory).toEqual([
+      { key: 'food', totalMinor: 800, count: 2, share: 800 / 1100 },
+      { key: 'home', totalMinor: 300, count: 1, share: 300 / 1100 },
+    ]);
+  });
+
+  it('com filtro de categoria, vale só a parte dela', () => {
+    expect(focusCategory(split, 'home').amountMinor).toBe(300);
+    expect(focusCategory(split, null).amountMinor).toBe(1000);
+    expect(focusCategory(entry({ amountMinor: 50 }), 'food').amountMinor).toBe(50);
   });
 });
 

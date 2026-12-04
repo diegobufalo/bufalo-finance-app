@@ -5,6 +5,8 @@ import i18n from '@/i18n';
 import { TransactionForm } from '../TransactionForm';
 
 jest.mock('@/lib/sentry', () => ({ captureError: jest.fn() }));
+let mockUuid = 0;
+jest.mock('@/lib/uuid', () => ({ uuid: () => `id-${++mockUuid}` }));
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -28,6 +30,7 @@ jest.mock('@/db/queries', () => {
   ];
   const categories = [
     { id: 'cat-food', name: 'Alimentação', kind: 'EXPENSE', icon: null, color: null },
+    { id: 'cat-home', name: 'Casa', kind: 'EXPENSE', icon: null, color: null },
   ];
   const settings = {
     lastAccountId: 'acc-brl',
@@ -36,6 +39,9 @@ jest.mock('@/db/queries', () => {
   };
   return {
     useTransaction: () => ({ data: undefined }),
+    useTransactionSplits: () => ({ data: [], updatedAt: undefined }),
+    useAssets: () => [],
+    useAssetHistory: () => [],
     useRecurrence: () => ({ data: undefined }),
     useAccounts: () => ({ data: accounts }),
     useCategories: () => ({ data: categories }),
@@ -105,4 +111,36 @@ it('data futura marca o lançamento como previsto', async () => {
   expect(createTransaction).toHaveBeenCalledWith(
     expect.objectContaining({ occurredOn: '2099-01-15', status: 'PROJECTED' }),
   );
+});
+
+it('divide o valor entre categorias; a primeira fica com o restante', async () => {
+  await renderForm();
+  await fireEvent.changeText(screen.getByTestId('amount'), '1000');
+  await fireEvent.press(screen.getByText(i18n.t('tx.split')));
+  await fireEvent.press(
+    screen.getByLabelText(`${i18n.t('tx.splitPart', { n: 2 })}: ${i18n.t('tx.selectCategory')}`),
+  );
+  await fireEvent.press(screen.getByText('Casa'));
+  await fireEvent.changeText(screen.getByTestId('split-amount-1'), '300');
+  expect(screen.getByTestId('split-first').props.children).toMatch(/7,00/);
+
+  await fireEvent.press(screen.getByTestId('save'));
+  expect(createTransaction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      amountMinor: 1000,
+      splits: [
+        { categoryId: 'cat-food', amountMinor: 700 },
+        { categoryId: 'cat-home', amountMinor: 300 },
+      ],
+    }),
+  );
+});
+
+it('não salva divisão com parte sem valor', async () => {
+  await renderForm();
+  await fireEvent.changeText(screen.getByTestId('amount'), '1000');
+  await fireEvent.press(screen.getByText(i18n.t('tx.split')));
+  await fireEvent.press(screen.getByTestId('save'));
+  expect(createTransaction).not.toHaveBeenCalled();
+  expect(screen.getByText(i18n.t('errors.split_category_required'))).toBeTruthy();
 });

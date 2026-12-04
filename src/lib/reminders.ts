@@ -47,6 +47,11 @@ export async function syncReminders(items: Reminder[]): Promise<void> {
   }
 }
 
+/** Mostra um aviso agora. */
+export async function notifyNow(title: string, body: string): Promise<void> {
+  await Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: null });
+}
+
 export async function clearReminders(): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
 }

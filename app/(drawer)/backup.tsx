@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator } from 'react-native';
@@ -65,6 +66,15 @@ export default function BackupScreen() {
         />
         <Txt>{t('backup.importJsonHint')}</Txt>
         <SecondaryButton title={t('backup.importJson')} icon="push-outline" onPress={restore} />
+      </Card>
+
+      <Card>
+        <Txt>{t('ofx.hint')}</Txt>
+        <SecondaryButton
+          title={t('ofx.title')}
+          icon="document-text-outline"
+          onPress={() => router.push('/import/ofx')}
+        />
       </Card>
 
       <Card>
