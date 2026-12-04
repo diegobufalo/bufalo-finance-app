@@ -48,3 +48,7 @@ coverage/
 
 # gerado pelo devcontainer
 .devcontainer/.env
+
+# artefatos de build local do EAS
+*.apk
+*.aab
