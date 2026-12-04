@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
- * Schema local (SQLite/expo-sqlite) — espelha o domínio do servidor bufalo-finance.
+ * Schema local (SQLite/expo-sqlite) - espelha o domínio da API bufalo-finance-api.
  * Decisões herdadas do servidor:
  *  - Dinheiro em centavos (inteiro), nunca float: colunas `*_minor`.
  *  - PKs em texto (UUID), geradas no app.
@@ -77,10 +77,14 @@ export const recurrenceRules = sqliteTable(
       enum: ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'],
     }).notNull(),
     intervalCount: integer('interval_count').notNull().default(1),
+    // Sem uso: as datas saem só de start_date + intervalo. Ficam até uma migração futura
+    // removê-las, porque o usuário pode pular versões do app.
     dayOfMonth: integer('day_of_month'),
-    dayOfWeek: integer('day_of_week'), // 0=domingo
+    dayOfWeek: integer('day_of_week'),
     startDate: text('start_date').notNull(), // ISO 'yyyy-MM-dd'
     endDate: text('end_date'),
+    // Fim por número de vezes (null = sem limite por contagem).
+    count: integer('count'),
     lastGeneratedDate: text('last_generated_date'),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
     ...timestamps,
@@ -91,6 +95,9 @@ export const recurrenceRules = sqliteTable(
 // ===== TRANSACTIONS =====
 // Boletos (água, luz, telefone...) são EXPENSE com status 'PROJECTED' até serem pagos;
 // `occurredOn` carrega a data de vencimento e vira a data efetiva ao confirmar.
+// Lançamento de recorrência: `recurrenceId` + `occurrenceDate` (a data prevista pela regra) e
+// id derivado dos dois (ver domain/recurrence.ts). Uma ocorrência excluída com "só esta"
+// continua gravada como excluída, para a regra não gerá-la de novo.
 export const transactions = sqliteTable(
   'transactions',
   {
@@ -99,6 +106,7 @@ export const transactions = sqliteTable(
     transferAccountId: text('transfer_account_id'), // destino, só p/ TRANSFER
     categoryId: text('category_id'),
     recurrenceId: text('recurrence_id'),
+    occurrenceDate: text('occurrence_date'),
     type: text('type', { enum: ['INCOME', 'EXPENSE', 'TRANSFER'] }).notNull(),
     status: text('status', { enum: ['CONFIRMED', 'PROJECTED'] })
       .notNull()
@@ -116,8 +124,28 @@ export const transactions = sqliteTable(
   (t) => [
     index('idx_tx_date').on(t.occurredOn, t.deletedAt),
     index('idx_tx_account').on(t.accountId, t.deletedAt),
+    uniqueIndex('uq_tx_occurrence').on(t.recurrenceId, t.occurrenceDate),
   ],
 );
+
+// ===== SETTINGS =====
+// Uma linha só (id 'app').
+export const settings = sqliteTable('settings', {
+  id: text('id').primaryKey(),
+  currency: text('currency').notNull().default('BRL'),
+  // 'system' segue o idioma do aparelho.
+  locale: text('locale').notNull().default('system'),
+  theme: text('theme', { enum: ['system', 'light', 'dark'] })
+    .notNull()
+    .default('system'),
+  onboardingDone: integer('onboarding_done', { mode: 'boolean' }).notNull().default(false),
+  lastAccountId: text('last_account_id'),
+  lastExpenseCategoryId: text('last_expense_category_id'),
+  lastIncomeCategoryId: text('last_income_category_id'),
+  lockEnabled: integer('lock_enabled', { mode: 'boolean' }).notNull().default(false),
+  remindersEnabled: integer('reminders_enabled', { mode: 'boolean' }).notNull().default(false),
+  ...timestamps,
+});
 
 // Tipos inferidos para uso na aplicação.
 export type Account = typeof accounts.$inferSelect;
@@ -128,3 +156,4 @@ export type RecurrenceRule = typeof recurrenceRules.$inferSelect;
 export type NewRecurrenceRule = typeof recurrenceRules.$inferInsert;
 export type Transaction = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
+export type Settings = typeof settings.$inferSelect;
