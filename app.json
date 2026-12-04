@@ -18,7 +18,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.dbufalo.bufalofinanceapp"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -27,6 +28,13 @@
       "expo-router",
       "expo-sqlite",
       "@react-native-community/datetimepicker"
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "9d67a56e-bad3-4b6f-aeb8-b738e4633e91"
+      }
+    },
+    "owner": "dbufalo"
   }
 }

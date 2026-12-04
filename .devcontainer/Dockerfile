@@ -3,7 +3,7 @@
 # Mantemos a imagem enxuta de propósito: sem Android SDK. Builds nativos vão
 # para a nuvem (EAS) ou o host; aqui rodam install, typecheck, bundle e Metro —
 # que é exatamente onde mora o risco de supply-chain.
-FROM mcr.microsoft.com/devcontainers/typescript-node:1-24-bookworm
+FROM mcr.microsoft.com/devcontainers/typescript-node:24-bookworm
 
 # Desliga telemetria do Expo dentro do container.
 ENV EXPO_NO_TELEMETRY=1

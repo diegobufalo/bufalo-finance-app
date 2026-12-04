@@ -1,15 +1,15 @@
-import { Ionicons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
-import { StyleSheet, Text, View } from 'react-native';
-import { Card } from '@/components/Card';
-import { Screen } from '@/components/Screen';
-import { CURRENCY_LIST } from '@/lib/currency';
-import { colors, spacing, typography } from '@/theme';
+import { Ionicons } from "@expo/vector-icons";
+import Constants from "expo-constants";
+import { StyleSheet, Text, View } from "react-native";
+import { Card } from "@/components/Card";
+import { Screen } from "@/components/Screen";
+import { CURRENCY_LIST } from "@/lib/currency";
+import { colors, spacing, typography } from "@/theme";
 
 export default function SettingsScreen() {
   return (
     <Screen scroll>
-      <Card style={styles.card}>
+      {/* <Card style={styles.card}>
         <Text style={typography.label}>MOEDA PADRÃO</Text>
         {CURRENCY_LIST.map((c) => (
           <View key={c.code} style={styles.row}>
@@ -22,15 +22,13 @@ export default function SettingsScreen() {
             ) : null}
           </View>
         ))}
-      </Card>
+      </Card> */}
 
       <Card style={styles.card}>
         <Text style={typography.label}>SOBRE</Text>
         <View style={styles.row}>
           <Text style={styles.rowText}>Versão</Text>
-          <Text style={typography.caption}>
-            {Constants.expoConfig?.version ?? '1.0.0'}
-          </Text>
+          <Text style={typography.caption}>{Constants.expoConfig?.version ?? "1.0.0"}</Text>
         </View>
         <View style={styles.row}>
           <Text style={styles.rowText}>Armazenamento</Text>
@@ -43,7 +41,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   card: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xs },
-  symbol: { width: 28, ...typography.body, fontWeight: '700' },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.xs },
+  symbol: { width: 28, ...typography.body, fontWeight: "700" },
   rowText: { ...typography.body, flex: 1 },
 });

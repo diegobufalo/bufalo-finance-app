@@ -9,9 +9,7 @@
   // node_modules vive num VOLUME do container, não no disco do Windows:
   // (1) isola os binários Linux instalados de qualquer coisa do host,
   // (2) garante que `npm install` aconteça dentro do sandbox.
-  "mounts": [
-    "source=bufalo-finance-node-modules,target=/workspaces/bufalo-finance-app/node_modules,type=volume"
-  ],
+  "mounts": ["source=bufalo-finance-node-modules,target=/workspaces/bufalo-finance-app/node_modules,type=volume"],
 
   // Portas do Metro/Expo para acessar do host (ex.: web ou debug).
   "forwardPorts": [8081, 19000, 19001, 19006],
@@ -24,11 +22,7 @@
 
   "customizations": {
     "vscode": {
-      "extensions": [
-        "expo.vscode-expo-tools",
-        "dbaeumer.vscode-eslint",
-        "esbenp.prettier-vscode"
-      ],
+      "extensions": ["expo.vscode-expo-tools", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode"],
       "settings": {
         "terminal.integrated.defaultProfile.linux": "bash"
       }
