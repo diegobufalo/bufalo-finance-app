@@ -1,15 +1,18 @@
 {
   "expo": {
-    "name": "bufalo-finance-app",
+    "name": "Bufalo Finance",
     "slug": "bufalo-finance-app",
     "scheme": "bufalofinance",
     "version": "1.0.0",
     "orientation": "portrait",
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Usado para desbloquear o Bufalo Finance."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,15 +21,49 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.dbufalo.bufalofinanceapp"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "headers": {
+            "Cross-Origin-Embedder-Policy": "credentialless",
+            "Cross-Origin-Opener-Policy": "same-origin"
+          }
+        }
+      ],
       "expo-sqlite",
-      "@react-native-community/datetimepicker"
-    ]
+      "@react-native-community/datetimepicker",
+      "expo-localization",
+      "expo-notifications",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Usado para desbloquear o Bufalo Finance."
+        }
+      ],
+      "@sentry/react-native/expo",
+      "expo-updates"
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "9d67a56e-bad3-4b6f-aeb8-b738e4633e91"
+      }
+    },
+    "owner": "dbufalo",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9d67a56e-bad3-4b6f-aeb8-b738e4633e91",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

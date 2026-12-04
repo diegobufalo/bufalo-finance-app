@@ -1,0 +1,18 @@
+# Cria uma recorrência mensal e muda o valor de uma ocorrência futura em diante.
+appId: com.dbufalo.bufalofinanceapp
+---
+- runFlow: 03-recorrencia-mensal.yaml
+- tapOn: 'Abrir menu'
+- tapOn: 'Início'
+- scrollUntilVisible:
+    element: 'R$ 120,00'
+- tapOn: 'R$ 120,00'
+- tapOn:
+    id: amount
+- eraseText
+- inputText: '15000'
+- hideKeyboard
+- tapOn:
+    id: save
+- tapOn: 'Esta e as próximas'
+- assertVisible: 'R$ 150,00'

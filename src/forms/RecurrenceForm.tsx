@@ -1,145 +1,151 @@
-import { format, parseISO } from 'date-fns';
-import { Stack, router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { Stack as RouterStack, router } from 'expo-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { confirmDestructive } from '@/components/dialogs';
 import {
   DangerButton,
   DateField,
-  Field,
+  FormBody,
+  HeaderSaveButton,
   MoneyInput,
   PickerField,
   PrimaryButton,
+  SecondaryButton,
   Segmented,
+  SwitchField,
   TextField,
 } from '@/components/form';
+import { useAppTheme } from '@/components/ThemeProvider';
+import { Txt } from '@/components/ui';
 import {
   createRecurrence,
   deleteRecurrence,
-  updateRecurrence,
   type RecurrenceInput,
+  setRecurrenceActive,
+  updateRecurrence,
 } from '@/db/mutations';
+import { useAccounts, useCategories, useRecurrence, useSettings } from '@/db/queries';
 import { materializeRecurrences } from '@/db/recurrence';
-import { useAccounts, useCategories, useRecurrence } from '@/db/queries';
-import type { CurrencyCode } from '@/lib/currency';
-import { colors, spacing, typography } from '@/theme';
+import type { CurrencyCode } from '@/domain/currency';
+import { type ISODate, todayISO } from '@/domain/dates';
+import type { Frequency } from '@/domain/recurrence';
+import { firstError, recurrenceSchema } from '@/domain/schemas';
 
 type Kind = 'INCOME' | 'EXPENSE';
-type Freq = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+type EndMode = 'never' | 'date' | 'count';
 
 export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
+  const { t } = useTranslation();
+  const theme = useAppTheme();
   const editing = !!recurrenceId;
   const { data: existing } = useRecurrence(recurrenceId);
   const { data: accounts } = useAccounts();
+  const settings = useSettings();
 
   const [type, setType] = useState<Kind>('EXPENSE');
   const [accountId, setAccountId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [amountMinor, setAmountMinor] = useState(0);
-  const [frequency, setFrequency] = useState<Freq>('MONTHLY');
+  const [frequency, setFrequency] = useState<Frequency>('MONTHLY');
   const [interval, setIntervalCount] = useState('1');
-  const [startDate, setStartDate] = useState(new Date());
-  const [hasEnd, setHasEnd] = useState(false);
-  const [endDate, setEndDate] = useState(new Date());
+  const [startDate, setStartDate] = useState<ISODate>(todayISO());
+  const [endMode, setEndMode] = useState<EndMode>('never');
+  const [endDate, setEndDate] = useState<ISODate>(todayISO());
+  const [count, setCount] = useState('12');
   const [description, setDescription] = useState('');
+  const [autoConfirm, setAutoConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   const { data: categories } = useCategories(type);
+  const row = existing?.[0];
 
-  useEffect(() => {
-    const row = existing?.[0];
-    if (!editing || !row || loaded) return;
+  // Preenche os campos uma vez, quando os dados chegam (atualização durante o render).
+  if (!loaded) hydrate();
+  function hydrate() {
+    if (!editing) {
+      if (!accounts || !settings) return;
+      setAccountId(
+        (accounts.find((a) => a.id === settings.lastAccountId) ?? accounts[0])?.id ?? null,
+      );
+      setLoaded(true);
+      return;
+    }
+    if (!row) return;
     setType(row.type);
     setAccountId(row.accountId);
     setCategoryId(row.categoryId ?? null);
     setAmountMinor(row.amountMinor);
     setFrequency(row.frequency);
     setIntervalCount(String(row.intervalCount));
-    setStartDate(parseISO(row.startDate));
-    if (row.endDate) {
-      setHasEnd(true);
-      setEndDate(parseISO(row.endDate));
+    setStartDate(row.startDate);
+    if (row.count) {
+      setEndMode('count');
+      setCount(String(row.count));
+    } else if (row.endDate) {
+      setEndMode('date');
+      setEndDate(row.endDate);
     }
     setDescription(row.description ?? '');
+    setAutoConfirm(row.autoConfirm);
     setLoaded(true);
-  }, [editing, existing, loaded]);
+  }
 
-  useEffect(() => {
-    if (!editing && !accountId && accounts && accounts.length > 0) setAccountId(accounts[0].id);
-  }, [editing, accountId, accounts]);
-
-  const selectedAccount = useMemo(
-    () => accounts?.find((a) => a.id === accountId),
-    [accounts, accountId],
-  );
+  const selectedAccount = accounts?.find((a) => a.id === accountId);
   const currency = (selectedAccount?.currency ?? 'BRL') as CurrencyCode;
-  const valid = amountMinor > 0 && !!accountId;
 
   async function handleSave() {
-    if (!valid || !accountId) return;
     const input: RecurrenceInput = {
       type,
-      accountId,
+      accountId: accountId ?? '',
       categoryId,
       description: description.trim() || null,
       amountMinor,
       currency,
       frequency,
-      intervalCount: Math.max(1, Number.parseInt(interval, 10) || 1),
-      startDate: format(startDate, 'yyyy-MM-dd'),
-      endDate: hasEnd ? format(endDate, 'yyyy-MM-dd') : null,
+      intervalCount: Number.parseInt(interval, 10) || 0,
+      startDate,
+      endDate: endMode === 'date' ? endDate : null,
+      count: endMode === 'count' ? Number.parseInt(count, 10) || 0 : null,
+      autoConfirm,
     };
+    const err = firstError(recurrenceSchema.safeParse(input));
+    if (err) return setError(err);
     if (editing && recurrenceId) await updateRecurrence(recurrenceId, input);
     else await createRecurrence(input);
-    await materializeRecurrences(); // gera lançamentos realizados imediatamente
+    materializeRecurrences();
     router.back();
   }
 
   async function handleDelete() {
-    if (recurrenceId) {
-      await deleteRecurrence(recurrenceId);
-      router.back();
-    }
+    if (!recurrenceId) return;
+    if (!(await confirmDestructive(t('recurrence.deleteTitle'), t('recurrence.deleteMessage'))))
+      return;
+    await deleteRecurrence(recurrenceId);
+    router.back();
   }
 
-  const accountItems = (accounts ?? []).map((a) => ({
-    label: `${a.name} · ${a.currency}`,
-    value: a.id,
-    icon: a.icon,
-    color: a.color,
-  }));
-  const categoryItems = (categories ?? []).map((c) => ({
-    label: c.name,
-    value: c.id,
-    icon: c.icon,
-    color: c.color,
-  }));
+  async function togglePause() {
+    if (!recurrenceId || !row) return;
+    await setRecurrenceActive(recurrenceId, !row.active);
+    if (!row.active) materializeRecurrences();
+    router.back();
+  }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen
+    <>
+      <RouterStack.Screen
         options={{
-          title: editing ? 'Editar recorrência' : 'Nova recorrência',
-          headerRight: () => (
-            <Pressable onPress={handleSave} disabled={!valid} hitSlop={8}>
-              <Text style={[styles.save, !valid && styles.saveDisabled]}>Salvar</Text>
-            </Pressable>
-          ),
+          title: editing ? t('recurrence.editTitle') : t('recurrence.newTitle'),
+          headerRight: () => <HeaderSaveButton onPress={handleSave} />,
         }}
       />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormBody>
+        {editing ? <Txt $variant="caption">{t('recurrence.editNote')}</Txt> : null}
         <Segmented<Kind>
           options={[
-            { label: 'Saída', value: 'EXPENSE', color: colors.expense },
-            { label: 'Entrada', value: 'INCOME', color: colors.income },
+            { label: t('tx.expense'), value: 'EXPENSE', color: theme.colors.expense },
+            { label: t('tx.income'), value: 'INCOME', color: theme.colors.income },
           ]}
           value={type}
           onChange={(v) => {
@@ -147,75 +153,118 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
             setCategoryId(null);
           }}
         />
-
-        <MoneyInput label="Valor" valueMinor={amountMinor} onChangeMinor={setAmountMinor} currency={currency} />
-
+        <MoneyInput
+          label={t('tx.amount')}
+          valueMinor={amountMinor}
+          onChangeMinor={setAmountMinor}
+          currency={currency}
+          error={error === 'amount_required' ? t('errors.amount_required') : null}
+        />
         <PickerField
-          label="Conta"
-          items={accountItems}
+          label={t('tx.account')}
+          items={(accounts ?? []).map((a) => ({
+            label: `${a.name} · ${a.currency}`,
+            value: a.id,
+            icon: a.icon,
+            color: a.color,
+          }))}
           value={accountId}
           onSelect={setAccountId}
-          placeholder="Selecionar conta"
+          placeholder={t('tx.selectAccount')}
         />
         <PickerField
-          label="Categoria"
-          items={categoryItems}
+          label={t('tx.category')}
+          items={(categories ?? []).map((c) => ({
+            label: c.name,
+            value: c.id,
+            icon: c.icon,
+            color: c.color,
+          }))}
           value={categoryId}
           onSelect={setCategoryId}
-          placeholder="Sem categoria"
+          placeholder={t('list.noCategory')}
         />
-
-        <Segmented<Freq>
-          label="Frequência"
-          options={[
-            { label: 'Diária', value: 'DAILY' },
-            { label: 'Semanal', value: 'WEEKLY' },
-            { label: 'Mensal', value: 'MONTHLY' },
-            { label: 'Anual', value: 'YEARLY' },
-          ]}
+        <Segmented<Frequency>
+          label={t('recurrence.frequency')}
+          options={(['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const).map((v) => ({
+            label: t(`recurrence.freq.${v}`),
+            value: v,
+          }))}
           value={frequency}
           onChange={setFrequency}
         />
         <TextField
-          label="Repetir a cada"
+          label={t('recurrence.every')}
           value={interval}
           onChangeText={setIntervalCount}
           keyboardType="number-pad"
-          hint="1 = todo período; 2 = a cada dois períodos, etc."
+          maxLength={3}
+          hint={t('recurrence.everyHint')}
+          error={error === 'interval_invalid' ? t('errors.interval_invalid') : null}
         />
-
-        <DateField label="Início" value={startDate} onChange={setStartDate} />
-        <Field label="Tem data final?">
-          <View style={styles.switchRow}>
-            <Text style={typography.caption}>Desligado = repete indefinidamente.</Text>
-            <Switch value={hasEnd} onValueChange={setHasEnd} trackColor={{ true: colors.primary }} />
-          </View>
-        </Field>
-        {hasEnd ? <DateField label="Fim" value={endDate} onChange={setEndDate} /> : null}
-
+        <DateField label={t('recurrence.start')} value={startDate} onChange={setStartDate} />
+        <Segmented<EndMode>
+          label={t('recurrence.ends')}
+          options={[
+            { label: t('recurrence.endNever'), value: 'never' },
+            { label: t('recurrence.endDate'), value: 'date' },
+            { label: t('recurrence.endCount'), value: 'count' },
+          ]}
+          value={endMode}
+          onChange={setEndMode}
+        />
+        {endMode === 'date' ? (
+          <DateField
+            label={t('recurrence.endDateLabel')}
+            value={endDate}
+            onChange={setEndDate}
+            error={error === 'end_before_start' ? t('errors.end_before_start') : null}
+          />
+        ) : null}
+        {endMode === 'count' ? (
+          <TextField
+            label={t('recurrence.countLabel')}
+            value={count}
+            onChangeText={setCount}
+            keyboardType="number-pad"
+            maxLength={4}
+            error={error === 'count_invalid' ? t('errors.count_invalid') : null}
+          />
+        ) : null}
+        <SwitchField
+          testID="auto-confirm"
+          label={t(type === 'INCOME' ? 'recurrence.autoReceive' : 'recurrence.autoPay')}
+          hint={t('recurrence.autoConfirmHint')}
+          value={autoConfirm}
+          onChange={setAutoConfirm}
+        />
         <TextField
-          label="Descrição"
+          label={t('tx.description')}
           value={description}
           onChangeText={setDescription}
-          placeholder="Opcional (ex.: Assinatura, Aluguel)"
+          placeholder={t('tx.descriptionPlaceholder')}
+          maxLength={200}
         />
-
+        {error &&
+        !['amount_required', 'interval_invalid', 'end_before_start', 'count_invalid'].includes(
+          error,
+        ) ? (
+          <Txt $tone="expense">{t(`errors.${error}`)}</Txt>
+        ) : null}
         <PrimaryButton
-          title={editing ? 'Salvar alterações' : 'Criar recorrência'}
+          title={editing ? t('tx.saveChanges') : t('recurrence.create')}
           onPress={handleSave}
-          disabled={!valid}
-          color={type === 'INCOME' ? colors.income : colors.expense}
+          color={type === 'INCOME' ? theme.colors.income : theme.colors.expense}
         />
-        {editing ? <DangerButton title="Excluir recorrência" onPress={handleDelete} /> : null}
-      </ScrollView>
-    </KeyboardAvoidingView>
+        {editing && row ? (
+          <SecondaryButton
+            title={row.active ? t('recurrence.pause') : t('recurrence.resume')}
+            icon={row.active ? 'pause-circle-outline' : 'play-circle-outline'}
+            onPress={togglePause}
+          />
+        ) : null}
+        {editing ? <DangerButton title={t('recurrence.delete')} onPress={handleDelete} /> : null}
+      </FormBody>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  save: { ...typography.body, color: colors.primary, fontWeight: '700', paddingHorizontal: spacing.sm },
-  saveDisabled: { color: colors.textSecondary },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-});

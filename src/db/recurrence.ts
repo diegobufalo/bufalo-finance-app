@@ -1,65 +1,59 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { addDays, addMonths, addWeeks, addYears, format, parseISO } from 'date-fns';
+import { addDaysISO, type ISODate, todayISO } from '@/domain/dates';
+import { installmentLabel, occurrenceId, occurrencesBetween } from '@/domain/recurrence';
 import { db } from './client';
-import { insertGeneratedTransactions, markRecurrenceGenerated } from './mutations';
-import { recurrenceRules, type RecurrenceRule } from './schema';
+import { type RecurrenceRule, recurrenceRules, transactions } from './schema';
 
-const STEP: Record<RecurrenceRule['frequency'], (d: Date, n: number) => Date> = {
-  DAILY: addDays,
-  WEEKLY: addWeeks,
-  MONTHLY: addMonths,
-  YEARLY: addYears,
-};
-
-const MAX_OCCURRENCES = 1000; // trava de segurança contra regras antigas/diárias
-
-/**
- * Datas (ISO) que uma regra deve gerar até `until`, pulando o que já foi gerado.
- * Ancora no `startDate` e avança por `intervalCount` a cada passo da frequência.
- */
-export function generateDates(rule: RecurrenceRule, until: Date): string[] {
-  const step = STEP[rule.frequency];
-  const last = rule.lastGeneratedDate ? parseISO(rule.lastGeneratedDate) : null;
-  const end = rule.endDate ? parseISO(rule.endDate) : null;
-  const limit = end && end < until ? end : until;
-
-  const dates: string[] = [];
-  let cursor = parseISO(rule.startDate);
-  let guard = 0;
-  while (cursor <= limit && guard < MAX_OCCURRENCES) {
-    if (!last || cursor > last) dates.push(format(cursor, 'yyyy-MM-dd'));
-    cursor = step(cursor, Math.max(1, rule.intervalCount));
-    guard += 1;
-  }
-  return dates;
+/** Descrição gravada no lançamento de uma ocorrência, com "n/N" quando a regra tem contagem. */
+export function occurrenceDescription(rule: RecurrenceRule, index: number): string | null {
+  const label = installmentLabel(rule, index);
+  if (!label) return rule.description ?? null;
+  return rule.description ? `${rule.description} (${label})` : label;
 }
 
 /**
- * Materializa as recorrências ativas: cria as transações realizadas (até hoje)
- * e atualiza `lastGeneratedDate`. Idempotente entre execuções.
+ * Grava toda ocorrência de regra ativa com data até `today` que ainda não foi gravada. Entra
+ * como prevista (PROJECTED), e o saldo só muda quando o usuário confirma ("Pagar" ou
+ * "Recebi"); em regra com `autoConfirm` já entra confirmada.
+ *
+ * Tudo roda numa única transação do banco, e cada lançamento usa o id derivado de regra +
+ * data com o índice único (recurrence_id, occurrence_date): rodar de novo, ou ser
+ * interrompido no meio, nunca duplica lançamentos.
  */
-export async function materializeRecurrences(): Promise<void> {
-  const until = new Date();
-  const rules = await db
-    .select()
-    .from(recurrenceRules)
-    .where(and(isNull(recurrenceRules.deletedAt), eq(recurrenceRules.active, true)));
+export function materializeRecurrences(today: ISODate = todayISO()): void {
+  db.transaction((tx) => {
+    const rules = tx
+      .select()
+      .from(recurrenceRules)
+      .where(and(isNull(recurrenceRules.deletedAt), eq(recurrenceRules.active, true)))
+      .all();
 
-  for (const rule of rules) {
-    const dates = generateDates(rule, until);
-    if (dates.length === 0) continue;
-    await insertGeneratedTransactions(
-      dates.map((occurredOn) => ({
-        recurrenceId: rule.id,
-        accountId: rule.accountId,
-        categoryId: rule.categoryId ?? null,
-        type: rule.type,
-        amountMinor: rule.amountMinor,
-        currency: rule.currency,
-        description: rule.description ?? null,
-        occurredOn,
-      })),
-    );
-    await markRecurrenceGenerated(rule.id, dates[dates.length - 1]);
-  }
+    const now = new Date();
+    for (const rule of rules) {
+      const from = rule.lastGeneratedDate ? addDaysISO(rule.lastGeneratedDate, 1) : rule.startDate;
+      if (from > today) continue;
+      for (const occ of occurrencesBetween(rule, from, today)) {
+        tx.insert(transactions)
+          .values({
+            id: occurrenceId(rule.id, occ.date),
+            recurrenceId: rule.id,
+            occurrenceDate: occ.date,
+            accountId: rule.accountId,
+            categoryId: rule.categoryId,
+            type: rule.type,
+            status: rule.autoConfirm ? 'CONFIRMED' : 'PROJECTED',
+            amountMinor: rule.amountMinor,
+            currency: rule.currency,
+            description: occurrenceDescription(rule, occ.index),
+            occurredOn: occ.date,
+          })
+          .onConflictDoNothing()
+          .run();
+      }
+      tx.update(recurrenceRules)
+        .set({ lastGeneratedDate: today, updatedAt: now })
+        .where(eq(recurrenceRules.id, rule.id))
+        .run();
+    }
+  });
 }

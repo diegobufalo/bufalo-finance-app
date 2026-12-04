@@ -1,41 +1,49 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet } from 'react-native';
-import { colors, radius } from '@/theme';
+import { useTranslation } from 'react-i18next';
+import { styled } from 'styled-components/native';
+import { useAppTheme } from './ThemeProvider';
+import { Icon, type IconName } from './ui';
+
+const Button = styled.Pressable<{ $bg: string }>`
+  position: absolute;
+  right: 20px;
+  bottom: 24px;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  align-items: center;
+  justify-content: center;
+  background-color: ${(p) => p.$bg};
+  elevation: 6;
+  shadow-color: #000;
+  shadow-opacity: 0.2;
+  shadow-radius: 6px;
+  shadow-offset: 0px 3px;
+`;
 
 export function Fab({
   onPress,
   icon = 'add',
-  color = colors.primary,
+  tone = 'primary',
+  accessibilityLabel,
+  testID,
 }: {
   onPress: () => void;
-  icon?: keyof typeof Ionicons.glyphMap;
-  color?: string;
+  icon?: IconName;
+  tone?: 'primary' | 'income' | 'expense';
+  accessibilityLabel?: string;
+  testID?: string;
 }) {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
   return (
-    <Pressable
+    <Button
+      testID={testID ?? 'fab'}
       onPress={onPress}
-      style={({ pressed }) => [styles.fab, { backgroundColor: color }, pressed && styles.pressed]}
+      $bg={theme.colors[tone]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? t('a11y.add')}
     >
-      <Ionicons name={icon} size={28} color={colors.textInverse} />
-    </Pressable>
+      <Icon name={icon} size={28} tone="textInverse" />
+    </Button>
   );
 }
-
-const styles = StyleSheet.create({
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 24,
-    width: 56,
-    height: 56,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },
-});

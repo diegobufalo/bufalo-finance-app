@@ -1,0 +1,1 @@
+ALTER TABLE `recurrence_rules` ADD `auto_confirm` integer DEFAULT false NOT NULL;

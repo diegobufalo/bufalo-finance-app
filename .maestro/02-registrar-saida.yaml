@@ -1,0 +1,17 @@
+appId: com.dbufalo.bufalofinanceapp
+---
+- runFlow: _onboarding.yaml
+- tapOn: 'Saídas'
+- tapOn: 'Adicionar'
+- tapOn:
+    id: amount
+- inputText: '2550'
+- tapOn:
+    id: description
+- inputText: 'Mercado'
+- hideKeyboard
+- tapOn:
+    id: save
+- assertVisible: 'Mercado'
+- tapOn: 'Início'
+- assertVisible: 'R$ 74,50'

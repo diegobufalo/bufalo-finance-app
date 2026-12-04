@@ -1,30 +1,23 @@
 import type { NewCategory } from '@/db/schema';
 
-/** Ícones usam nomes do conjunto Ionicons (@expo/vector-icons). */
-type SeedCategory = Pick<NewCategory, 'name' | 'kind' | 'color' | 'icon'>;
+/** Categorias criadas no primeiro uso. `key` é a chave de tradução do nome (`categories.<key>`). */
+export type SeedCategory = Pick<NewCategory, 'kind' | 'color' | 'icon'> & { key: string };
 
-export const DEFAULT_EXPENSE_CATEGORIES: SeedCategory[] = [
-  { name: 'Alimentação', kind: 'EXPENSE', color: '#F58529', icon: 'fast-food' },
-  { name: 'Transporte', kind: 'EXPENSE', color: '#0095F6', icon: 'car' },
-  { name: 'Moradia', kind: 'EXPENSE', color: '#8134AF', icon: 'home' },
-  { name: 'Contas', kind: 'EXPENSE', color: '#DD2A7B', icon: 'receipt' }, // água, luz, telefone...
-  { name: 'Saúde', kind: 'EXPENSE', color: '#2EA043', icon: 'medkit' },
-  { name: 'Educação', kind: 'EXPENSE', color: '#515BD4', icon: 'school' },
-  { name: 'Lazer', kind: 'EXPENSE', color: '#FEDA77', icon: 'game-controller' },
-  { name: 'Compras', kind: 'EXPENSE', color: '#ED4956', icon: 'cart' },
-  { name: 'Assinaturas', kind: 'EXPENSE', color: '#00B5AD', icon: 'repeat' },
-  { name: 'Outros', kind: 'EXPENSE', color: '#8E8E8E', icon: 'ellipsis-horizontal' },
-];
-
-export const DEFAULT_INCOME_CATEGORIES: SeedCategory[] = [
-  { name: 'Salário', kind: 'INCOME', color: '#2EA043', icon: 'cash' },
-  { name: 'Freelance', kind: 'INCOME', color: '#0095F6', icon: 'laptop' },
-  { name: 'Investimentos', kind: 'INCOME', color: '#8134AF', icon: 'trending-up' },
-  { name: 'Presente', kind: 'INCOME', color: '#DD2A7B', icon: 'gift' },
-  { name: 'Outros', kind: 'INCOME', color: '#8E8E8E', icon: 'ellipsis-horizontal' },
-];
-
+/** Ícones do conjunto Ionicons (@expo/vector-icons). */
 export const DEFAULT_CATEGORIES: SeedCategory[] = [
-  ...DEFAULT_INCOME_CATEGORIES,
-  ...DEFAULT_EXPENSE_CATEGORIES,
+  { key: 'salary', kind: 'INCOME', color: '#2F9E6E', icon: 'cash' },
+  { key: 'freelance', kind: 'INCOME', color: '#3B7DD8', icon: 'laptop' },
+  { key: 'investments', kind: 'INCOME', color: '#7A5AC8', icon: 'trending-up' },
+  { key: 'gift', kind: 'INCOME', color: '#C9508B', icon: 'gift' },
+  { key: 'otherIncome', kind: 'INCOME', color: '#7D8A84', icon: 'ellipsis-horizontal' },
+  { key: 'food', kind: 'EXPENSE', color: '#D98E04', icon: 'fast-food' },
+  { key: 'transport', kind: 'EXPENSE', color: '#3B7DD8', icon: 'car' },
+  { key: 'housing', kind: 'EXPENSE', color: '#7A5AC8', icon: 'home' },
+  { key: 'bills', kind: 'EXPENSE', color: '#C9508B', icon: 'receipt' },
+  { key: 'health', kind: 'EXPENSE', color: '#2F9E6E', icon: 'medkit' },
+  { key: 'education', kind: 'EXPENSE', color: '#4F5BD5', icon: 'school' },
+  { key: 'leisure', kind: 'EXPENSE', color: '#E0B13A', icon: 'game-controller' },
+  { key: 'shopping', kind: 'EXPENSE', color: '#D64545', icon: 'cart' },
+  { key: 'subscriptions', kind: 'EXPENSE', color: '#1F8A8A', icon: 'repeat' },
+  { key: 'otherExpense', kind: 'EXPENSE', color: '#7D8A84', icon: 'ellipsis-horizontal' },
 ];

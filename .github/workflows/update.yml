@@ -1,0 +1,35 @@
+name: EAS Update
+
+# Correções só de JavaScript: publica no canal escolhido sem nova revisão das lojas.
+# Só chega a builds com a mesma versão do app (runtimeVersion = versão do app.json).
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Canal
+        type: choice
+        options: [production, preview]
+        default: production
+      message:
+        description: Descrição da atualização
+        required: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test -- --ci
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: eas update --channel "$CHANNEL" --message "$MESSAGE" --non-interactive
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          MESSAGE: ${{ inputs.message }}

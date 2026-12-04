@@ -1,57 +1,61 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import type { ComponentProps } from 'react';
+import { useTranslation } from 'react-i18next';
 import { HamburgerButton } from '@/components/HamburgerButton';
-import { colors, spacing } from '@/theme';
+import { useAppTheme } from '@/components/ThemeProvider';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+function icon(on: IconName, off: IconName) {
+  return function TabIcon({
+    color,
+    size,
+    focused,
+  }: {
+    color: unknown;
+    size: number;
+    focused: boolean;
+  }) {
+    return <Ionicons name={focused ? on : off} size={size} color={color as string} />;
+  };
+}
 
 export default function TabsLayout() {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
-        headerTitleStyle: { fontWeight: '700', color: colors.text },
+        headerStyle: { backgroundColor: theme.colors.background },
+        headerTitleStyle: { fontWeight: '700', color: theme.colors.text },
         headerShadowVisible: false,
-        // Botão hambúrguer à esquerda abre o Drawer.
         headerLeft: () => <HamburgerButton />,
-        tabBarActiveTintColor: colors.text,
-        tabBarInactiveTintColor: colors.textSecondary,
-        tabBarShowLabel: true,
+        tabBarActiveTintColor: theme.colors.primary,
+        tabBarInactiveTintColor: theme.colors.textSecondary,
         tabBarStyle: {
-          backgroundColor: colors.background,
-          borderTopColor: colors.border,
-          height: 58,
-          paddingBottom: spacing.sm,
-          paddingTop: spacing.xs,
+          backgroundColor: theme.colors.background,
+          borderTopColor: theme.colors.border,
         },
+        sceneStyle: { backgroundColor: theme.colors.background },
       }}
     >
       <Tabs.Screen
         name="index"
-        options={{
-          title: 'Início',
-          tabBarLabel: 'Início',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />
-          ),
-        }}
+        options={{ title: t('nav.home'), tabBarIcon: icon('home', 'home-outline') }}
       />
       <Tabs.Screen
         name="income"
         options={{
-          title: 'Entradas',
-          tabBarLabel: 'Entradas',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={size} color={color} />
-          ),
+          title: t('nav.income'),
+          tabBarIcon: icon('arrow-down-circle', 'arrow-down-circle-outline'),
         }}
       />
       <Tabs.Screen
         name="expenses"
         options={{
-          title: 'Saídas',
-          tabBarLabel: 'Saídas',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'arrow-up-circle' : 'arrow-up-circle-outline'} size={size} color={color} />
-          ),
+          title: t('nav.expenses'),
+          tabBarIcon: icon('arrow-up-circle', 'arrow-up-circle-outline'),
         }}
       />
     </Tabs>

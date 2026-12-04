@@ -1,14 +1,13 @@
-# Node 24 (espelha o host) — imagem oficial de devcontainer da Microsoft,
-# já com usuário NÃO-root `node` (com sudo) e ferramentas básicas (git etc.).
-# Mantemos a imagem enxuta de propósito: sem Android SDK. Builds nativos vão
-# para a nuvem (EAS) ou o host; aqui rodam install, typecheck, bundle e Metro —
-# que é exatamente onde mora o risco de supply-chain.
-FROM mcr.microsoft.com/devcontainers/typescript-node:1-24-bookworm
+# Node 24 com o usuário não-root `node` (uid 1000, com sudo) e git.
+# Sem Android SDK: builds nativos vão para o EAS. Aqui rodam install, testes, lint, bundle e
+# o Metro, que é onde mora o risco de pacote malicioso.
+FROM mcr.microsoft.com/devcontainers/typescript-node:24-bookworm
 
-# Desliga telemetria do Expo dentro do container.
-ENV EXPO_NO_TELEMETRY=1
+ENV EXPO_NO_TELEMETRY=1 \
+    # Pacotes não rodam scripts de instalação e versões com menos de 7 dias não são resolvidas.
+    NPM_CONFIG_IGNORE_SCRIPTS=true \
+    NPM_CONFIG_MIN_RELEASE_AGE=7
 
-# (Opcional) Camada extra de defesa: bloquear scripts de ciclo de vida
-# (postinstall etc.) por padrão. Descomente se quiser o máximo de isolamento —
-# pode exigir reabilitar scripts pontualmente para alguns pacotes nativos.
-# RUN su node -c "npm config set ignore-scripts true"
+# min-release-age exige npm 11.10 ou mais novo.
+RUN npm --version | awk -F. '{ exit !($1 > 11 || ($1 == 11 && $2 >= 10)) }' \
+    || (echo "npm $(npm --version) não suporta min-release-age" && exit 1)

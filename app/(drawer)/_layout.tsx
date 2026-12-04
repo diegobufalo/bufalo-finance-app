@@ -1,63 +1,67 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Drawer } from 'expo-router/drawer';
-import { colors } from '@/theme';
+import type { ComponentProps } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '@/components/ThemeProvider';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+function icon(name: IconName) {
+  return function DrawerIcon({ color, size }: { color: unknown; size: number }) {
+    return <Ionicons name={name} size={size} color={color as string} />;
+  };
+}
 
 export default function DrawerLayout() {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
   return (
     <Drawer
       screenOptions={{
-        headerTintColor: colors.text,
-        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: theme.colors.text,
+        headerStyle: { backgroundColor: theme.colors.background },
         headerTitleStyle: { fontWeight: '700' },
         headerShadowVisible: false,
-        drawerActiveTintColor: colors.primary,
-        drawerInactiveTintColor: colors.text,
-        drawerLabelStyle: { marginLeft: -16, fontSize: 15 },
+        drawerActiveTintColor: theme.colors.primary,
+        drawerInactiveTintColor: theme.colors.text,
+        drawerStyle: { backgroundColor: theme.colors.background },
+        drawerLabelStyle: { fontSize: 15 },
+        sceneStyle: { backgroundColor: theme.colors.background },
       }}
     >
       <Drawer.Screen
         name="(tabs)"
         options={{
-          headerShown: false, // o grupo de tabs tem seu próprio header
+          // As abas têm cabeçalho próprio.
+          headerShown: false,
           title: 'Bufalo Finance',
-          drawerLabel: 'Início',
-          drawerIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
+          drawerLabel: t('nav.home'),
+          drawerIcon: icon('home-outline'),
         }}
       />
       <Drawer.Screen
         name="accounts"
-        options={{
-          title: 'Contas e Cartões',
-          drawerIcon: ({ color, size }) => <Ionicons name="card-outline" size={size} color={color} />,
-        }}
+        options={{ title: t('nav.accounts'), drawerIcon: icon('card-outline') }}
       />
       <Drawer.Screen
         name="categories"
-        options={{
-          title: 'Categorias',
-          drawerIcon: ({ color, size }) => <Ionicons name="pricetags-outline" size={size} color={color} />,
-        }}
+        options={{ title: t('nav.categories'), drawerIcon: icon('pricetags-outline') }}
       />
       <Drawer.Screen
         name="recurrences"
-        options={{
-          title: 'Recorrências',
-          drawerIcon: ({ color, size }) => <Ionicons name="repeat-outline" size={size} color={color} />,
-        }}
+        options={{ title: t('nav.recurrences'), drawerIcon: icon('repeat-outline') }}
       />
       <Drawer.Screen
-        name="sync"
-        options={{
-          title: 'Sincronização',
-          drawerIcon: ({ color, size }) => <Ionicons name="cloud-upload-outline" size={size} color={color} />,
-        }}
+        name="reports"
+        options={{ title: t('nav.reports'), drawerIcon: icon('bar-chart-outline') }}
+      />
+      <Drawer.Screen
+        name="backup"
+        options={{ title: t('nav.backup'), drawerIcon: icon('cloud-download-outline') }}
       />
       <Drawer.Screen
         name="settings"
-        options={{
-          title: 'Configurações',
-          drawerIcon: ({ color, size }) => <Ionicons name="settings-outline" size={size} color={color} />,
-        }}
+        options={{ title: t('nav.settings'), drawerIcon: icon('settings-outline') }}
       />
     </Drawer>
   );

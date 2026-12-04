@@ -39,3 +39,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# testes
+coverage/
+
+# documentos locais de trabalho
+/local-docs/
+
+# gerado pelo devcontainer
+.devcontainer/.env

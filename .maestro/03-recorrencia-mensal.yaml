@@ -1,0 +1,13 @@
+appId: com.dbufalo.bufalofinanceapp
+---
+- runFlow: _onboarding.yaml
+- tapOn: 'Abrir menu'
+- tapOn: 'Recorrências'
+- tapOn: 'Adicionar'
+- tapOn: 'Valor'
+- inputText: '12000'
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Criar recorrência'
+- tapOn: 'Criar recorrência'
+- assertVisible: '.*Todo mês.*'
