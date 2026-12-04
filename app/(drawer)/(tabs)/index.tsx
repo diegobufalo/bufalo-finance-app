@@ -1,219 +1,233 @@
-import { Ionicons } from '@expo/vector-icons';
-import { format, isBefore, parseISO, startOfDay } from 'date-fns';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Card } from '@/components/Card';
+import { useTranslation } from 'react-i18next';
+import { EmptyState } from '@/components/EmptyState';
 import { Fab } from '@/components/Fab';
-import { HomeFilter } from '@/components/HomeFilter';
-import { Screen } from '@/components/Screen';
-import { confirmTransaction } from '@/db/mutations';
+import { AccountChips, MonthStepper } from '@/components/filters';
 import {
+  Card,
+  Divider,
+  Icon,
+  IconCircle,
+  Row,
+  ScrollScreen,
+  SectionTitle,
+  SmallButton,
+  Stack,
+  Txt,
+} from '@/components/ui';
+import { confirmOccurrence, confirmTransaction } from '@/db/mutations';
+import {
+  type UpcomingItem,
   useAccountsWithBalance,
-  useConfirmedFlows,
-  useProjectedTransactions,
+  useCategoryMap,
+  useProjectionInput,
+  useUpcoming,
 } from '@/db/queries';
-import { totalsByCurrency } from '@/lib/balance';
-import type { CurrencyCode } from '@/lib/currency';
-import { formatMoney } from '@/lib/money';
-import { initialPeriod, isInPeriod, type Period } from '@/lib/period';
-import { colors, radius, spacing, typography } from '@/theme';
+import { flowsByCurrency, totalsByCurrency } from '@/domain/balance';
+import type { CurrencyCode } from '@/domain/currency';
+import { endOfMonthISO, todayISO } from '@/domain/dates';
+import { initialPeriod, type Period, periodRange } from '@/domain/period';
+import { projectedBalances, sumByCurrency } from '@/domain/projection';
+import { useFormat } from '@/i18n';
 
 export default function HomeScreen() {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const today = todayISO();
+  const monthEnd = endOfMonthISO(today);
+
   const accounts = useAccountsWithBalance();
-  const { data: flows } = useConfirmedFlows();
-  const { data: projected } = useProjectedTransactions();
+  const projection = useProjectionInput();
+  const upcoming = useUpcoming(monthEnd);
+  const categories = useCategoryMap();
 
   const [accountId, setAccountId] = useState<string | null>(null);
-  const [period, setPeriod] = useState<Period>(initialPeriod());
+  const [period, setPeriod] = useState<Period>(() => initialPeriod(today));
 
-  // Saldo atual por moeda (apenas a conta selecionada, ou todas).
-  const balances = useMemo(() => {
-    const scope = accountId ? accounts.filter((a) => a.id === accountId) : accounts;
-    return totalsByCurrency(scope);
-  }, [accounts, accountId]);
+  const scoped = useMemo(
+    () => (accountId ? accounts.filter((a) => a.id === accountId) : accounts),
+    [accounts, accountId],
+  );
+  const balances = useMemo(() => totalsByCurrency(scoped), [scoped]);
 
-  // Entradas/saídas por moeda dentro do período e conta selecionados.
-  const flowsByCurrency = useMemo(() => {
-    const map = new Map<CurrencyCode, { income: number; expense: number }>();
-    for (const f of flows ?? []) {
-      if (accountId && f.accountId !== accountId) continue;
-      if (!isInPeriod(f.occurredOn, period)) continue;
-      const cur = f.currency as CurrencyCode;
-      const t = map.get(cur) ?? { income: 0, expense: 0 };
-      if (f.type === 'INCOME') t.income += f.amountMinor;
-      else if (f.type === 'EXPENSE') t.expense += f.amountMinor;
-      map.set(cur, t);
-    }
-    return map;
-  }, [flows, accountId, period]);
-
-  const boletos = useMemo(
-    () => (projected ?? []).filter((p) => !accountId || p.accountId === accountId),
-    [projected, accountId],
+  const projected = useMemo(
+    () => sumByCurrency(projectedBalances(projection, monthEnd), scoped),
+    [projection, monthEnd, scoped],
   );
 
-  const today = startOfDay(new Date());
+  const flows = useMemo(() => {
+    const { from, to } = periodRange(period);
+    const rows = projection.ledger.filter(
+      (r) => r.status === 'CONFIRMED' && (!accountId || r.accountId === accountId),
+    );
+    return flowsByCurrency(rows, from, to);
+  }, [projection.ledger, period, accountId]);
+
+  const items = useMemo(
+    () => upcoming.filter((u) => !accountId || u.accountId === accountId),
+    [upcoming, accountId],
+  );
 
   return (
-    <View style={styles.flex}>
-      <Screen scroll contentStyle={styles.content}>
-        <HomeFilter
-          accounts={accounts}
-          accountId={accountId}
-          onAccountChange={setAccountId}
-          period={period}
-          onPeriodChange={setPeriod}
-        />
+    <>
+      <ScrollScreen>
+        <AccountChips accounts={accounts} value={accountId} onChange={setAccountId} />
+        <MonthStepper period={period} onChange={setPeriod} allowAll />
+
+        {balances.length === 0 ? (
+          <EmptyState icon="wallet-outline" title={t('home.noAccounts')} />
+        ) : null}
 
         {balances.map(({ currency, balanceMinor }) => {
-          const f = flowsByCurrency.get(currency) ?? { income: 0, expense: 0 };
-          const result = f.income - f.expense;
+          const fl = flows.get(currency) ?? { income: 0, expense: 0 };
+          const result = fl.income - fl.expense;
+          const proj = projected.get(currency) ?? balanceMinor;
           return (
-            <Card key={currency} style={styles.balanceCard}>
-              <Text style={styles.balanceLabel}>Saldo atual · {currency}</Text>
-              <Text
-                style={[
-                  styles.balanceValue,
-                  { color: balanceMinor >= 0 ? colors.income : colors.expense },
-                ]}
+            <Card key={currency} testID={`balance-${currency}`}>
+              <Txt $variant="label">{t('home.currentBalance', { currency })}</Txt>
+              <Txt
+                $variant="amount"
+                $tone={balanceMinor >= 0 ? 'income' : 'expense'}
+                testID="current-balance"
               >
-                {formatMoney(balanceMinor, currency)}
-              </Text>
-              <View style={styles.row}>
-                <Summary label="Entradas" value={formatMoney(f.income, currency)} icon="arrow-down-circle" color={colors.income} />
-                <Summary label="Saídas" value={formatMoney(f.expense, currency)} icon="arrow-up-circle" color={colors.expense} />
-              </View>
-              <View style={styles.resultRow}>
-                <Text style={typography.caption}>Resultado do período</Text>
-                <Text style={[styles.resultValue, { color: result >= 0 ? colors.income : colors.expense }]}>
-                  {result >= 0 ? '+' : '−'} {formatMoney(Math.abs(result), currency)}
-                </Text>
-              </View>
+                {f.money(balanceMinor, currency)}
+              </Txt>
+              <Row $between>
+                <Txt $variant="caption">{t('home.projectedEndOfMonth')}</Txt>
+                <Txt $bold $tone={proj >= 0 ? 'text' : 'expense'} testID="projected-balance">
+                  {f.money(proj, currency)}
+                </Txt>
+              </Row>
+              <Divider />
+              <Row $between style={{ marginTop: 4 }}>
+                <Summary
+                  label={t('home.income')}
+                  value={f.money(fl.income, currency)}
+                  tone="income"
+                  icon="arrow-down-circle"
+                />
+                <Summary
+                  label={t('home.expenses')}
+                  value={f.money(fl.expense, currency)}
+                  tone="expense"
+                  icon="arrow-up-circle"
+                />
+              </Row>
+              <Row $between>
+                <Txt $variant="caption">{t('home.periodResult')}</Txt>
+                <Txt $bold $tone={result >= 0 ? 'income' : 'expense'}>
+                  {f.signed(result, currency as CurrencyCode)}
+                </Txt>
+              </Row>
             </Card>
           );
         })}
 
-        {boletos.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Próximos vencimentos</Text>
-            {boletos.map((p) => {
-              const due = parseISO(p.occurredOn);
-              const overdue = isBefore(due, today);
-              return (
-                <Card key={p.id} style={styles.boletoRow}>
-                  <View
-                    style={[
-                      styles.boletoIcon,
-                      { backgroundColor: (p.categoryColor ?? colors.warning) + '22' },
-                    ]}
-                  >
-                    <Ionicons
-                      name={(p.categoryIcon as keyof typeof Ionicons.glyphMap) ?? 'receipt'}
-                      size={20}
-                      color={p.categoryColor ?? colors.warning}
-                    />
-                  </View>
-                  <Pressable style={styles.boletoBody} onPress={() => router.push(`/transaction/${p.id}`)}>
-                    <Text style={styles.boletoDesc} numberOfLines={1}>
-                      {p.description || p.categoryName || 'Lançamento previsto'}
-                    </Text>
-                    <Text style={[typography.caption, overdue && styles.overdue]}>
-                      {overdue ? 'Vencido em ' : 'Vence em '}
-                      {format(due, 'dd/MM/yyyy')}
-                    </Text>
-                  </Pressable>
-                  <View style={styles.boletoRight}>
-                    <Text style={styles.boletoAmount}>
-                      {formatMoney(p.amountMinor, p.currency as CurrencyCode)}
-                    </Text>
-                    <Pressable style={styles.payBtn} onPress={() => confirmTransaction(p.id)}>
-                      <Ionicons name="checkmark" size={14} color={colors.income} />
-                      <Text style={styles.payText}>Pagar</Text>
-                    </Pressable>
-                  </View>
-                </Card>
-              );
-            })}
-          </View>
+        {items.length > 0 ? (
+          <Stack $gap={8}>
+            <SectionTitle>{t('home.upcoming')}</SectionTitle>
+            {items.map((item) => (
+              <UpcomingRow
+                key={item.id}
+                item={item}
+                today={today}
+                category={item.categoryId ? categories.get(item.categoryId) : undefined}
+              />
+            ))}
+          </Stack>
         ) : null}
-      </Screen>
+      </ScrollScreen>
       <Fab onPress={() => router.push('/transaction/new')} />
-    </View>
+    </>
   );
 }
 
 function Summary({
   label,
   value,
+  tone,
   icon,
-  color,
 }: {
   label: string;
   value: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
+  tone: 'income' | 'expense';
+  icon: 'arrow-down-circle' | 'arrow-up-circle';
 }) {
   return (
-    <View style={styles.summaryItem}>
-      <Ionicons name={icon} size={18} color={color} />
-      <View>
-        <Text style={typography.caption}>{label}</Text>
-        <Text style={[styles.summaryValue, { color }]}>{value}</Text>
-      </View>
-    </View>
+    <Row style={{ flex: 1 }} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Icon name={icon} size={18} tone={tone} />
+      <Stack>
+        <Txt $variant="caption">{label}</Txt>
+        <Txt $bold $tone={tone}>
+          {value}
+        </Txt>
+      </Stack>
+    </Row>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  content: { paddingBottom: 96 },
-  balanceCard: { gap: spacing.sm },
-  balanceLabel: { ...typography.label },
-  balanceValue: { ...typography.amount },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: spacing.md,
-    gap: spacing.md,
-  },
-  summaryItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
-  summaryValue: { fontSize: 15, fontWeight: '600' },
-  resultRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderLight,
-    paddingTop: spacing.md,
-    marginTop: spacing.xs,
-  },
-  resultValue: { fontSize: 15, fontWeight: '700' },
+function UpcomingRow({
+  item,
+  today,
+  category,
+}: {
+  item: UpcomingItem;
+  today: string;
+  category?: { name: string; icon: string | null; color: string | null };
+}) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const overdue = item.occurredOn < today;
+  const isIncome = item.type === 'INCOME';
+  const title = item.description || category?.name || t('home.projectedItem');
+  const due = t(overdue ? 'home.overdueOn' : 'home.dueOn', { date: f.date(item.occurredOn) });
+  const amount = f.money(item.amountMinor, item.currency);
+  const actionLabel = t(isIncome ? 'home.received' : 'home.pay');
 
-  section: { gap: spacing.sm, marginTop: spacing.sm },
-  sectionTitle: { ...typography.label, textTransform: 'uppercase' },
-  boletoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  boletoIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boletoBody: { flex: 1, gap: 2 },
-  boletoDesc: { ...typography.body, fontWeight: '600' },
-  overdue: { color: colors.expense, fontWeight: '600' },
-  boletoRight: { alignItems: 'flex-end', gap: spacing.xs },
-  boletoAmount: { fontSize: 15, fontWeight: '700', color: colors.text },
-  payBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.income,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-  },
-  payText: { ...typography.caption, color: colors.income, fontWeight: '700' },
-});
+  const open = () =>
+    item.stored
+      ? router.push(`/transaction/${item.id}`)
+      : router.push(`/transaction/occurrence?ruleId=${item.ruleId}&date=${item.occurrenceDate}`);
+
+  const confirm = () =>
+    item.stored
+      ? confirmTransaction(item.id)
+      : confirmOccurrence(item.ruleId!, item.occurrenceDate!);
+
+  return (
+    <Card $row style={{ gap: 12 }}>
+      <IconCircle
+        name={category?.icon ?? (isIncome ? 'cash' : 'receipt')}
+        color={category?.color}
+      />
+      <Stack $flex>
+        <Txt
+          $bold
+          numberOfLines={1}
+          onPress={open}
+          accessibilityRole="button"
+          accessibilityLabel={`${title}, ${due}, ${amount}`}
+        >
+          {title}
+        </Txt>
+        <Txt $variant="caption" $tone={overdue ? 'expense' : 'textSecondary'} $bold={overdue}>
+          {due}
+          {item.ruleId ? ` · ${t('home.recurring')}` : ''}
+        </Txt>
+      </Stack>
+      <Stack $gap={4} style={{ alignItems: 'flex-end' }}>
+        <Txt $bold $tone={isIncome ? 'income' : 'text'}>
+          {amount}
+        </Txt>
+        <SmallButton
+          icon="checkmark"
+          title={actionLabel}
+          onPress={confirm}
+          accessibilityLabel={`${actionLabel}: ${title}`}
+          testID={`confirm-${item.id}`}
+        />
+      </Stack>
+    </Card>
+  );
+}

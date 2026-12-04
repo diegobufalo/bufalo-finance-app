@@ -1,170 +1,200 @@
-import { Stack, router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Stack as RouterStack, router } from 'expo-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { confirmDestructive } from '@/components/dialogs';
 import {
   ColorPicker,
   DangerButton,
+  FormBody,
+  HeaderSaveButton,
   IconPicker,
   MoneyInput,
   PickerField,
   PrimaryButton,
+  SecondaryButton,
   Segmented,
   TextField,
 } from '@/components/form';
-import { createAccount, setAccountArchived, updateAccount, type AccountInput } from '@/db/mutations';
-import { useAccount } from '@/db/queries';
-import { CURRENCY_LIST, type CurrencyCode } from '@/lib/currency';
-import { colors, spacing, typography } from '@/theme';
+import {
+  createAccount,
+  setAccountArchived,
+  updateAccount,
+  type AccountInput,
+} from '@/db/mutations';
+import { useAccount, useSettings } from '@/db/queries';
+import { CURRENCY_CODES, CURRENCY_SYMBOLS, type CurrencyCode } from '@/domain/currency';
+import { accountSchema, firstError } from '@/domain/schemas';
+import { PRESET_COLORS } from '@/theme';
 
 type AccType = 'WALLET' | 'BANK_CHECKING' | 'BANK_CREDIT';
 
+function parseDay(v: string): number | null {
+  const n = Number.parseInt(v, 10);
+  return Number.isNaN(n) ? null : Math.min(31, Math.max(1, n));
+}
+
 export function AccountForm({ accountId }: { accountId?: string }) {
+  const { t } = useTranslation();
   const editing = !!accountId;
   const { data: existing } = useAccount(accountId);
+  const settings = useSettings();
 
   const [name, setName] = useState('');
   const [type, setType] = useState<AccType>('WALLET');
   const [currency, setCurrency] = useState<CurrencyCode>('BRL');
   const [openingBalanceMinor, setOpeningBalanceMinor] = useState(0);
-  const [color, setColor] = useState<string>('#0095F6');
+  const [color, setColor] = useState<string>(PRESET_COLORS[5]);
   const [icon, setIcon] = useState<string>('wallet');
   const [creditLimitMinor, setCreditLimitMinor] = useState(0);
   const [closingDay, setClosingDay] = useState('');
   const [dueDay, setDueDay] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    const row = existing?.[0];
-    if (!editing || !row || loaded) return;
+  const row = existing?.[0];
+  // Preenche os campos uma vez, quando os dados chegam (atualização durante o render).
+  if (!loaded) hydrate();
+  function hydrate() {
+    if (!editing) {
+      if (!settings) return;
+      setCurrency(settings.currency as CurrencyCode);
+      setLoaded(true);
+      return;
+    }
+    if (!row) return;
     setName(row.name);
     setType(row.type);
     setCurrency(row.currency as CurrencyCode);
     setOpeningBalanceMinor(row.openingBalanceMinor);
-    setColor(row.color ?? '#0095F6');
+    setColor(row.color ?? PRESET_COLORS[5]);
     setIcon(row.icon ?? 'wallet');
     setCreditLimitMinor(row.creditLimitMinor ?? 0);
     setClosingDay(row.closingDay ? String(row.closingDay) : '');
     setDueDay(row.dueDay ? String(row.dueDay) : '');
     setLoaded(true);
-  }, [editing, existing, loaded]);
+  }
 
   const isCredit = type === 'BANK_CREDIT';
-  const valid = name.trim().length > 0;
+  const input: AccountInput = {
+    name: name.trim(),
+    type,
+    currency,
+    color,
+    icon,
+    openingBalanceMinor,
+    creditLimitMinor: isCredit ? creditLimitMinor : null,
+    closingDay: isCredit ? parseDay(closingDay) : null,
+    dueDay: isCredit ? parseDay(dueDay) : null,
+  };
 
   async function handleSave() {
-    if (!valid) return;
-    const input: AccountInput = {
-      name: name.trim(),
-      type,
-      currency,
-      color,
-      icon,
-      openingBalanceMinor,
-      creditLimitMinor: isCredit ? creditLimitMinor : null,
-      closingDay: isCredit ? clampDay(closingDay) : null,
-      dueDay: isCredit ? clampDay(dueDay) : null,
-    };
+    const err = firstError(accountSchema.safeParse(input));
+    if (err) return setError(err);
     if (editing && accountId) await updateAccount(accountId, input);
     else await createAccount(input);
     router.back();
   }
 
-  async function handleArchive() {
-    if (accountId) {
-      await setAccountArchived(accountId, true);
-      router.back();
+  async function toggleArchive() {
+    if (!accountId || !row) return;
+    if (
+      !row.archived &&
+      !(await confirmDestructive(
+        t('account.archiveTitle'),
+        t('account.archiveMessage'),
+        t('account.archive'),
+      ))
+    ) {
+      return;
     }
+    await setAccountArchived(accountId, !row.archived);
+    router.back();
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen
+    <>
+      <RouterStack.Screen
         options={{
-          title: editing ? 'Editar conta' : 'Nova conta',
-          headerRight: () => (
-            <Pressable onPress={handleSave} disabled={!valid} hitSlop={8}>
-              <Text style={[styles.save, !valid && styles.saveDisabled]}>Salvar</Text>
-            </Pressable>
-          ),
+          title: editing ? t('account.editTitle') : t('account.newTitle'),
+          headerRight: () => <HeaderSaveButton onPress={handleSave} />,
         }}
       />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <TextField label="Nome" value={name} onChangeText={setName} placeholder="Ex.: Carteira, Nubank, Itaú" />
-
+      <FormBody>
+        <TextField
+          label={t('account.name')}
+          value={name}
+          onChangeText={setName}
+          placeholder={t('account.namePlaceholder')}
+          maxLength={60}
+          error={error ? t(`errors.${error}`) : null}
+          testID="account-name"
+        />
         <Segmented<AccType>
-          label="Tipo"
-          options={[
-            { label: 'Carteira', value: 'WALLET' },
-            { label: 'Conta', value: 'BANK_CHECKING' },
-            { label: 'Cartão', value: 'BANK_CREDIT' },
-          ]}
+          label={t('account.type')}
+          options={(['WALLET', 'BANK_CHECKING', 'BANK_CREDIT'] as const).map((v) => ({
+            label: t(`account.types.${v}`),
+            value: v,
+          }))}
           value={type}
           onChange={setType}
         />
-
         <PickerField
-          label="Moeda"
-          items={CURRENCY_LIST.map((c) => ({ label: `${c.label} (${c.code})`, value: c.code }))}
+          label={t('account.currency')}
+          items={CURRENCY_CODES.map((c) => ({ label: `${CURRENCY_SYMBOLS[c]} · ${c}`, value: c }))}
           value={currency}
           onSelect={(v) => setCurrency(v as CurrencyCode)}
         />
-
         <MoneyInput
-          label={isCredit ? 'Saldo inicial da fatura' : 'Saldo inicial'}
+          label={isCredit ? t('account.openingInvoice') : t('account.openingBalance')}
           valueMinor={openingBalanceMinor}
           onChangeMinor={setOpeningBalanceMinor}
           currency={currency}
         />
-
         {isCredit ? (
           <>
             <MoneyInput
-              label="Limite do cartão"
+              label={t('account.creditLimit')}
               valueMinor={creditLimitMinor}
               onChangeMinor={setCreditLimitMinor}
               currency={currency}
             />
             <TextField
-              label="Dia de fechamento"
+              label={t('account.closingDay')}
               value={closingDay}
               onChangeText={setClosingDay}
               keyboardType="number-pad"
-              placeholder="1 a 31"
+              placeholder={t('account.dayPlaceholder')}
+              maxLength={2}
             />
             <TextField
-              label="Dia de vencimento"
+              label={t('account.dueDay')}
               value={dueDay}
               onChangeText={setDueDay}
               keyboardType="number-pad"
-              placeholder="1 a 31"
+              placeholder={t('account.dayPlaceholder')}
+              maxLength={2}
             />
           </>
         ) : null}
-
-        <ColorPicker value={color} onChange={setColor} />
-        <IconPicker value={icon} color={color} onChange={setIcon} />
-
+        <ColorPicker label={t('account.color')} value={color} onChange={setColor} />
+        <IconPicker label={t('account.icon')} value={icon} color={color} onChange={setIcon} />
         <PrimaryButton
-          title={editing ? 'Salvar alterações' : 'Criar conta'}
+          title={editing ? t('tx.saveChanges') : t('account.create')}
           onPress={handleSave}
-          disabled={!valid}
           color={color}
         />
-        {editing ? <DangerButton title="Arquivar conta" onPress={handleArchive} /> : null}
-      </ScrollView>
-    </KeyboardAvoidingView>
+        {editing && row ? (
+          row.archived ? (
+            <SecondaryButton
+              title={t('account.unarchive')}
+              icon="archive-outline"
+              onPress={toggleArchive}
+            />
+          ) : (
+            <DangerButton title={t('account.archive')} onPress={toggleArchive} />
+          )
+        ) : null}
+      </FormBody>
+    </>
   );
 }
-
-function clampDay(v: string): number | null {
-  const n = Number.parseInt(v, 10);
-  if (Number.isNaN(n)) return null;
-  return Math.min(31, Math.max(1, n));
-}
-
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  save: { ...typography.body, color: colors.primary, fontWeight: '700', paddingHorizontal: spacing.sm },
-  saveDisabled: { color: colors.textSecondary },
-});

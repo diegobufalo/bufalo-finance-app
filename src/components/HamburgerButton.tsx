@@ -1,26 +1,27 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
-import { colors, spacing } from '@/theme';
+import { useTranslation } from 'react-i18next';
+import { styled } from 'styled-components/native';
+import { Icon } from './ui';
 
-// O Drawer do expo-router injeta `openDrawer` no objeto de navegação dos
-// descendentes; expomos via cast para evitar importar @react-navigation/native.
+// O Drawer do expo-router injeta `openDrawer` na navegação das telas filhas; o cast evita
+// importar @react-navigation diretamente.
 type WithDrawer = { openDrawer?: () => void };
 
-/** Botão hambúrguer que abre o Drawer (substitui o DrawerToggleButton do react-navigation). */
+const Press = styled.Pressable`
+  padding: ${(p) => p.theme.spacing.xs}px ${(p) => p.theme.spacing.md}px;
+`;
+
 export function HamburgerButton() {
   const navigation = useNavigation();
+  const { t } = useTranslation();
   return (
-    <Pressable
+    <Press
       hitSlop={8}
-      style={styles.btn}
+      accessibilityRole="button"
+      accessibilityLabel={t('a11y.openMenu')}
       onPress={() => (navigation as unknown as WithDrawer).openDrawer?.()}
     >
-      <Ionicons name="menu" size={26} color={colors.text} />
-    </Pressable>
+      <Icon name="menu" size={26} />
+    </Press>
   );
 }
-
-const styles = StyleSheet.create({
-  btn: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-});

@@ -1,17 +1,23 @@
-import { Stack, router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Stack as RouterStack, router } from 'expo-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { confirmDestructive } from '@/components/dialogs';
 import {
   ColorPicker,
   DangerButton,
+  FormBody,
+  HeaderSaveButton,
   IconPicker,
   PrimaryButton,
   Segmented,
   TextField,
 } from '@/components/form';
+import { useAppTheme } from '@/components/ThemeProvider';
+import { Txt } from '@/components/ui';
 import { createCategory, deleteCategory, updateCategory, type CategoryInput } from '@/db/mutations';
 import { useCategory } from '@/db/queries';
-import { colors, spacing, typography } from '@/theme';
+import { categorySchema, firstError } from '@/domain/schemas';
+import { PRESET_COLORS } from '@/theme';
 
 type Kind = 'INCOME' | 'EXPENSE';
 
@@ -22,93 +28,90 @@ export function CategoryForm({
   categoryId?: string;
   initialKind?: Kind;
 }) {
+  const { t } = useTranslation();
+  const theme = useAppTheme();
   const editing = !!categoryId;
   const { data: existing } = useCategory(categoryId);
 
   const [name, setName] = useState('');
   const [kind, setKind] = useState<Kind>(initialKind);
-  const [color, setColor] = useState('#0095F6');
+  const [color, setColor] = useState(PRESET_COLORS[5]);
   const [icon, setIcon] = useState('pricetag');
   const [isDefault, setIsDefault] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    const row = existing?.[0];
-    if (!editing || !row || loaded) return;
+  const row = existing?.[0];
+  // Preenche os campos uma vez, quando os dados chegam (atualização durante o render).
+  if (!loaded) hydrate();
+  function hydrate() {
+    if (!editing || !row) return;
     setName(row.name);
     setKind(row.kind);
-    setColor(row.color ?? '#0095F6');
+    setColor(row.color ?? PRESET_COLORS[5]);
     setIcon(row.icon ?? 'pricetag');
     setIsDefault(row.isDefault);
     setLoaded(true);
-  }, [editing, existing, loaded]);
-
-  const valid = name.trim().length > 0;
+  }
 
   async function handleSave() {
-    if (!valid) return;
     const input: CategoryInput = { name: name.trim(), kind, color, icon };
+    const err = firstError(categorySchema.safeParse(input));
+    if (err) return setError(err);
     if (editing && categoryId) await updateCategory(categoryId, input);
     else await createCategory(input);
     router.back();
   }
 
   async function handleDelete() {
-    if (categoryId) {
-      await deleteCategory(categoryId);
-      router.back();
-    }
+    if (!categoryId) return;
+    if (!(await confirmDestructive(t('category.deleteTitle'), t('category.deleteMessage')))) return;
+    await deleteCategory(categoryId);
+    router.back();
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen
+    <>
+      <RouterStack.Screen
         options={{
-          title: editing ? 'Editar categoria' : 'Nova categoria',
-          headerRight: () => (
-            <Pressable onPress={handleSave} disabled={!valid} hitSlop={8}>
-              <Text style={[styles.save, !valid && styles.saveDisabled]}>Salvar</Text>
-            </Pressable>
-          ),
+          title: editing ? t('category.editTitle') : t('category.newTitle'),
+          headerRight: () => <HeaderSaveButton onPress={handleSave} />,
         }}
       />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <TextField label="Nome" value={name} onChangeText={setName} placeholder="Ex.: Mercado, Salário" />
-
+      <FormBody>
+        <TextField
+          label={t('category.name')}
+          value={name}
+          onChangeText={setName}
+          placeholder={t('category.namePlaceholder')}
+          maxLength={40}
+          error={error ? t(`errors.${error}`) : null}
+        />
         <Segmented<Kind>
-          label="Tipo"
+          label={t('category.kind')}
           options={[
-            { label: 'Saída', value: 'EXPENSE', color: colors.expense },
-            { label: 'Entrada', value: 'INCOME', color: colors.income },
+            { label: t('tx.expense'), value: 'EXPENSE', color: theme.colors.expense },
+            { label: t('tx.income'), value: 'INCOME', color: theme.colors.income },
           ]}
           value={kind}
           onChange={setKind}
         />
-
-        <ColorPicker value={color} onChange={setColor} />
-        <IconPicker value={icon} color={color} onChange={setIcon} />
-
+        <ColorPicker label={t('account.color')} value={color} onChange={setColor} />
+        <IconPicker label={t('account.icon')} value={icon} color={color} onChange={setIcon} />
         <PrimaryButton
-          title={editing ? 'Salvar alterações' : 'Criar categoria'}
+          title={editing ? t('tx.saveChanges') : t('category.create')}
           onPress={handleSave}
-          disabled={!valid}
           color={color}
         />
         {editing && !isDefault ? (
-          <DangerButton title="Excluir categoria" onPress={handleDelete} />
+          <DangerButton title={t('category.delete')} onPress={handleDelete} />
         ) : null}
         {editing && isDefault ? (
-          <Text style={styles.defaultNote}>Categorias padrão não podem ser excluídas.</Text>
+          <Txt $variant="caption" $align="center">
+            {t('category.defaultNote')}
+          </Txt>
         ) : null}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormBody>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  save: { ...typography.body, color: colors.primary, fontWeight: '700', paddingHorizontal: spacing.sm },
-  saveDisabled: { color: colors.textSecondary },
-  defaultNote: { ...typography.caption, textAlign: 'center' },
-});

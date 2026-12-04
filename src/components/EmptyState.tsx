@@ -1,30 +1,33 @@
-import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, typography } from '@/theme';
+import { styled } from 'styled-components/native';
+import { Icon, type IconName, Txt } from './ui';
 
-type Props = {
-  icon: keyof typeof Ionicons.glyphMap;
+const Wrap = styled.View`
+  align-items: center;
+  justify-content: center;
+  padding: ${(p) => p.theme.spacing.xxl}px ${(p) => p.theme.spacing.lg}px;
+  gap: ${(p) => p.theme.spacing.sm}px;
+`;
+
+export function EmptyState({
+  icon,
+  title,
+  subtitle,
+}: {
+  icon: IconName;
   title: string;
   subtitle?: string;
-};
-
-export function EmptyState({ icon, title, subtitle }: Props) {
+}) {
   return (
-    <View style={styles.wrap}>
-      <Ionicons name={icon} size={48} color={colors.textSecondary} />
-      <Text style={styles.title}>{title}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-    </View>
+    <Wrap>
+      <Icon name={icon} size={48} tone="textSecondary" />
+      <Txt $variant="heading" $align="center">
+        {title}
+      </Txt>
+      {subtitle ? (
+        <Txt $variant="caption" $align="center" style={{ maxWidth: 280 }}>
+          {subtitle}
+        </Txt>
+      ) : null}
+    </Wrap>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.xxl,
-    gap: spacing.sm,
-  },
-  title: { ...typography.heading, marginTop: spacing.sm },
-  subtitle: { ...typography.caption, textAlign: 'center', maxWidth: 260 },
-});
