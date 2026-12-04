@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Bufalo Finance",
-    "slug": "bufalo-finance-app",
+    "slug": "bufalo-finance",
     "scheme": "bufalofinance",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -53,7 +53,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "9d67a56e-bad3-4b6f-aeb8-b738e4633e91"
+        "projectId": "2d43b9e1-0632-4d3e-b9a6-f268051d0f1d"
       }
     },
     "owner": "dbufalo",
@@ -61,7 +61,7 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/9d67a56e-bad3-4b6f-aeb8-b738e4633e91",
+      "url": "https://u.expo.dev/2d43b9e1-0632-4d3e-b9a6-f268051d0f1d",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     }
