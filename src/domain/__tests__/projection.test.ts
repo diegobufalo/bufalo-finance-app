@@ -116,3 +116,32 @@ describe('projectedBalances', () => {
     expect(months[11].totals.get('BRL')).toBe(1000 - 100 * 12);
   });
 });
+
+describe('volume', () => {
+  it('5.000 lançamentos e 20 regras: projeção de 12 meses rápida', () => {
+    const ledger: LedgerRow[] = Array.from({ length: 5000 }, (_, i) => ({
+      accountId: i % 3 === 0 ? 'b' : 'a',
+      transferAccountId: null,
+      type: i % 4 === 0 ? 'INCOME' : 'EXPENSE',
+      status: i % 10 === 0 ? 'PROJECTED' : 'CONFIRMED',
+      amountMinor: 100 + (i % 50),
+      occurredOn: `20${20 + (i % 7)}-${String((i % 12) + 1).padStart(2, '0')}-10`,
+    }));
+    const input: ProjectionInput = {
+      accounts: [
+        { id: 'a', currency: 'BRL', openingBalanceMinor: 0 },
+        { id: 'b', currency: 'BRL', openingBalanceMinor: 0 },
+      ],
+      ledger,
+      rules: Array.from({ length: 20 }, (_, i) =>
+        rule({ id: `r${i}`, frequency: i % 2 ? 'WEEKLY' : 'MONTHLY' }),
+      ),
+      existingOccurrenceKeys: new Set(),
+      today: TODAY,
+    };
+    const start = performance.now();
+    const months = monthlyProjection(input, 12);
+    expect(months).toHaveLength(12);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});

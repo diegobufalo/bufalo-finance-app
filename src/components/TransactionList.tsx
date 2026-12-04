@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SectionList } from 'react-native';
 import { styled } from 'styled-components/native';
@@ -39,7 +39,9 @@ export function TransactionList({ type }: { type: 'INCOME' | 'EXPENSE' }) {
   const [period, setPeriod] = useState<Period>(() => initialPeriod(todayISO()));
   const [search, setSearch] = useState('');
   const { from, to } = periodRange(period);
-  const { data } = useTransactionList(type, from, to, search);
+  // A consulta segue o texto com atraso, para não refazer a busca a cada tecla.
+  const deferredSearch = useDeferredValue(search);
+  const { data } = useTransactionList(type, from, to, deferredSearch);
   const isIncome = type === 'INCOME';
 
   const sections = useMemo<Section[]>(
@@ -57,6 +59,11 @@ export function TransactionList({ type }: { type: 'INCOME' | 'EXPENSE' }) {
     for (const r of data ?? []) map.set(r.currency, (map.get(r.currency) ?? 0) + r.amountMinor);
     return [...map.entries()];
   }, [data]);
+
+  const renderItem = useCallback(
+    ({ item }: { item: ListItem }) => <TransactionRow item={item} isIncome={isIncome} />,
+    [isIncome],
+  );
 
   const header = (
     <Header>
@@ -102,38 +109,48 @@ export function TransactionList({ type }: { type: 'INCOME' | 'EXPENSE' }) {
           <Txt $variant="label">{section.title}</Txt>
         </DayHeader>
       )}
-      renderItem={({ item }) => {
-        const amount = f.money(item.amountMinor, item.currency);
-        const title = item.description || item.categoryName || t('list.noDescription');
-        const sub = [item.categoryName ?? t('list.noCategory'), item.accountName]
-          .concat(item.status === 'PROJECTED' ? [t('list.projected')] : [])
-          .filter(Boolean)
-          .join(' · ');
-        return (
-          <Item>
-            <ListRow
-              icon={item.categoryIcon ?? 'pricetag'}
-              iconColor={item.categoryColor}
-              title={title}
-              subtitle={sub}
-              accessibilityLabel={`${title}, ${sub}, ${amount}`}
-              onPress={() => router.push(`/transaction/${item.id}`)}
-              right={
-                <Stack>
-                  <Txt $bold $tone={isIncome ? 'income' : 'expense'}>
-                    {isIncome ? '+' : '−'} {amount}
-                  </Txt>
-                  {item.recurrenceId ? (
-                    <Row $gap={4} style={{ justifyContent: 'flex-end' }}>
-                      <Txt $variant="caption">↻</Txt>
-                    </Row>
-                  ) : null}
-                </Stack>
-              }
-            />
-          </Item>
-        );
-      }}
+      renderItem={renderItem}
     />
   );
 }
+
+const TransactionRow = memo(function TransactionRow({
+  item,
+  isIncome,
+}: {
+  item: ListItem;
+  isIncome: boolean;
+}) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const amount = f.money(item.amountMinor, item.currency as CurrencyCode);
+  const title = item.description || item.categoryName || t('list.noDescription');
+  const sub = [item.categoryName ?? t('list.noCategory'), item.accountName]
+    .concat(item.status === 'PROJECTED' ? [t('list.projected')] : [])
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <Item>
+      <ListRow
+        icon={item.categoryIcon ?? 'pricetag'}
+        iconColor={item.categoryColor}
+        title={title}
+        subtitle={sub}
+        accessibilityLabel={`${title}, ${sub}, ${amount}`}
+        onPress={() => router.push(`/transaction/${item.id}`)}
+        right={
+          <Stack>
+            <Txt $bold $tone={isIncome ? 'income' : 'expense'}>
+              {isIncome ? '+' : '−'} {amount}
+            </Txt>
+            {item.recurrenceId ? (
+              <Row $gap={4} style={{ justifyContent: 'flex-end' }}>
+                <Txt $variant="caption">↻</Txt>
+              </Row>
+            ) : null}
+          </Stack>
+        }
+      />
+    </Item>
+  );
+});

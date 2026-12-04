@@ -53,3 +53,6 @@ Docs detalhados: `docs/ARCHITECTURE.md`, `docs/TECHNICAL.md`, `docs/SETUP.md` (�
 - Antes de commitar: `npm run typecheck && npm run lint && npm test`.
 - Validação de build: `npx expo export --platform android` deve sair com código 0.
 - Sentry só liga com `EXPO_PUBLIC_SENTRY_DSN` definido.
+- Publicação: tag `v*` roda `.github/workflows/release.yml` (EAS Build + Submit); correção só
+  de JavaScript sai por `.github/workflows/update.yml` (EAS Update). Ambos precisam do segredo
+  `EXPO_TOKEN`. Ao mudar código nativo ou dependência nativa, suba a `version` do `app.json`.

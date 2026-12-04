@@ -1,0 +1,26 @@
+name: Release
+
+# Tag v* (ex.: v1.2.0) gera as builds de produção no EAS e envia para as lojas.
+# Precisa do segredo EXPO_TOKEN no repositório.
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --ci
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: eas build --platform all --profile production --non-interactive --no-wait --auto-submit
