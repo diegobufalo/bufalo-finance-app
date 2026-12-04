@@ -15,19 +15,22 @@ em N contas e cartões — tudo num banco local, sem depender de internet.
 
 ## Stack
 
-| Camada | Tecnologia |
-|---|---|
-| Framework | Expo (managed) SDK 56 + TypeScript |
-| Navegação | Expo Router (file-based): Drawer (hambúrguer) + bottom Tabs |
+| Camada      | Tecnologia                                                         |
+| ----------- | ------------------------------------------------------------------ |
+| Framework   | Expo (managed) SDK 58 + TypeScript strict                          |
+| Navegação   | Expo Router (file-based): Drawer (hambúrguer) + bottom Tabs        |
 | Banco local | SQLite (`expo-sqlite`) + Drizzle ORM (migrations + `useLiveQuery`) |
-| Estado de UI | Zustand |
-| Datas | date-fns |
-| Ícones | `@expo/vector-icons` (Ionicons) |
+| UI          | styled-components/native + tema próprio (claro/escuro)             |
+| Idiomas     | i18next + expo-localization (pt-BR, en)                            |
+| Validação   | zod (esquemas em `src/domain/schemas.ts`)                          |
+| Testes      | Jest (jest-expo) + Testing Library + sql.js para o banco           |
+| Datas       | date-fns                                                           |
+| Ícones      | `@expo/vector-icons` (Ionicons)                                    |
 
 ## Como rodar
 
-> Node vive em `S:\Node` e pode não estar no PATH do shell; abra um terminal novo
-> onde `node -v` funcione.
+> Requer Node 24. Sem Node no host, rode os comandos num container `node:24-slim`
+> (ver [docs/SETUP.md](docs/SETUP.md)).
 
 ```bash
 npm install
@@ -45,8 +48,9 @@ faz tudo isso rodar **isolado**, como usuário não-root, sem acesso ao disco/cr
 do Windows, com `node_modules` num volume separado do host.
 
 **Pré-requisitos** (escolha um):
-- **Docker Desktop** local (precisa de WSL2 no Windows) → no VS Code: *Dev Containers:
-  Reopen in Container*.
+
+- **Docker Desktop** local (precisa de WSL2 no Windows) → no VS Code: _Dev Containers:
+  Reopen in Container_.
 - **GitHub Codespaces** (não instala nada na sua máquina; roda na nuvem) → usa o mesmo
   [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json).
 
@@ -56,6 +60,7 @@ O que roda bem no container: `npm ci`, `tsc`, `npm run db:generate`,
 Windows é impraticável** — para isso, use o host ou builds na nuvem (EAS).
 
 **Camadas extras** (independentes do container):
+
 - `npm ci` a partir do `package-lock.json` versionado = instalação reproduzível.
 - Opcional: `npm config set ignore-scripts true` bloqueia `postinstall` (veja o comentário
   no [`Dockerfile`](.devcontainer/Dockerfile)); pode exigir reabilitar para pacotes nativos.
@@ -71,7 +76,9 @@ Windows é impraticável** — para isso, use o host ou builds na nuvem (EAS).
   ([`src/db/seed.ts`](src/db/seed.ts)) e as recorrências ativas são materializadas
   no boot ([`src/db/recurrence.ts`](src/db/recurrence.ts)).
 - **Saldo** das contas é calculado (saldo inicial + transações confirmadas, com
-  transferências) em [`src/lib/balance.ts`](src/lib/balance.ts) — não é persistido.
+  transferências) em [`src/domain/balance.ts`](src/domain/balance.ts) - não é persistido.
+- **Projeção** (saldo previsto no fim do mês e nos próximos 12 meses) em
+  [`src/domain/projection.ts`](src/domain/projection.ts).
 
 ### Decisões de modelagem (herdadas do servidor)
 
@@ -94,15 +101,19 @@ app/                 # rotas (Expo Router)
   (drawer)/          # Drawer (hambúrguer)
     _layout.tsx
     (tabs)/          # bottom tabs: Início, Entradas, Saídas
-    accounts|categories|sync|settings.tsx
+    accounts|categories|recurrences|reports|backup|settings.tsx
+  onboarding.tsx     # primeiro uso: idioma, moeda, saldo inicial
   transaction|account|category|recurrence/   # modais: new.tsx + [id].tsx
+  transaction/occurrence.tsx                 # ocorrência futura de recorrência
 src/
-  components/        # UI reutilizável (form.tsx tem as primitivas de formulário)
+  components/        # UI reutilizável; único lugar que importa styled-components
   constants/         # categorias padrão
   db/                # schema, client, queries, mutations, seed, recurrence, migrations
   forms/             # Transaction/Account/Category/Recurrence Form (criam e editam)
-  lib/               # money, currency, uuid, balance
-  theme/             # cores, spacing, tipografia (estilo Instagram)
+  domain/            # regras puras e testadas: dinheiro, datas, recorrência, saldo, projeção
+  i18n/              # traduções pt-BR e en
+  lib/               # serviços do aparelho: uuid, backup, bloqueio, lembretes, Sentry
+  theme/             # tokens de cor, espaçamento e tipografia
 ```
 
 ## Roadmap
@@ -112,5 +123,9 @@ src/
 - [x] Saldo real por conta (saldo inicial + movimentações) na Home e na lista
 - [x] Recorrências (regras + materialização no boot) e boletos previstos na Home
 - [x] Filtros por período (mês/tudo) e por conta na Home
-- [ ] Backup/restauração no Google Drive
+- [x] Onboarding, tema escuro, idiomas pt-BR/en
+- [x] Projeção de saldo, relatórios, parcelamento
+- [x] Backup local (JSON) e exportação CSV
+- [x] Bloqueio por biometria e lembretes de vencimento
+- [ ] Backup no Google Drive
 - [ ] Sincronização com o servidor SaaS

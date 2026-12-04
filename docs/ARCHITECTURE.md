@@ -10,14 +10,14 @@ um SaaS), o mapeamento entre cliente e servidor é quase 1:1.
 
 ### Princípios
 
-| Princípio | O que significa na prática |
-|---|---|
-| **Offline-first** | Nenhuma chamada de rede no caminho crítico. O SQLite é a fonte da verdade. |
-| **Dinheiro em centavos** | Valores são inteiros (`*_minor`); nunca `float`. Formatação só na exibição. |
-| **Soft delete** | Registros têm `deleted_at`; nada é apagado fisicamente (facilita sync). |
-| **Multi-moeda por conta** | Cada conta tem uma moeda (BRL/USD/EUR); totais nunca misturam moedas. |
-| **Single-user local** | Sem tabela de usuários no app; o escopo de usuário entra na camada de sync. |
-| **UI reativa ao banco** | Telas usam `useLiveQuery`; ao gravar no banco, a tela re-renderiza sozinha. |
+| Princípio                 | O que significa na prática                                                  |
+| ------------------------- | --------------------------------------------------------------------------- |
+| **Offline-first**         | Nenhuma chamada de rede no caminho crítico. O SQLite é a fonte da verdade.  |
+| **Dinheiro em centavos**  | Valores são inteiros (`*_minor`); nunca `float`. Formatação só na exibição. |
+| **Soft delete**           | Registros têm `deleted_at`; nada é apagado fisicamente (facilita sync).     |
+| **Multi-moeda por conta** | Cada conta tem uma moeda (BRL/USD/EUR); totais nunca misturam moedas.       |
+| **Single-user local**     | Sem tabela de usuários no app; o escopo de usuário entra na camada de sync. |
+| **UI reativa ao banco**   | Telas usam `useLiveQuery`; ao gravar no banco, a tela re-renderiza sozinha. |
 
 ## Camadas
 
@@ -126,6 +126,7 @@ erDiagram
 ```
 
 Notas de modelagem:
+
 - **Cartão de crédito** é uma conta com `type = BANK_CREDIT` (usa limite/fechamento/vencimento).
 - **Boletos** (água, luz, telefone…) são `transactions` `EXPENSE` com `status = PROJECTED`;
   `occurred_on` carrega o vencimento e a transação vira `CONFIRMED` quando paga.
@@ -137,29 +138,41 @@ Notas de modelagem:
 ## Fluxos principais
 
 ### Inicialização (boot)
+
 `app/_layout.tsx` orquestra, antes de renderizar a UI:
+
 1. **Migrations** do Drizzle (`useMigrations`) criam/atualizam o schema.
 2. **Seed** (`seedDefaultsIfEmpty`) — categorias padrão + uma carteira "Carteira" (BRL),
    só se as tabelas estiverem vazias (idempotente).
 3. **Materialização** (`materializeRecurrences`) gera as transações das recorrências ativas.
 
 ### Reatividade
+
 Leituras usam `useLiveQuery` (Drizzle + `enableChangeListener` no SQLite). Qualquer
 escrita por `mutations.ts` dispara re-render automático das telas que observam os dados —
 não há gerenciamento manual de cache.
 
 ### Cálculo de saldo (não persistido)
-`src/lib/balance.ts` calcula em memória: `saldo = saldo_inicial + Σ entradas − Σ saídas`,
+
+`src/domain/balance.ts` calcula em memória: `saldo = saldo_inicial + Σ entradas − Σ saídas`,
 com transferências saindo da origem e entrando no destino. **Só** transações `CONFIRMED`
-contam. O hook `useAccountsWithBalance` combina contas + razão confirmado.
+com data até hoje contam; transferência só entre contas da mesma moeda. O saldo projetado
+(`src/domain/projection.ts`) soma ao atual os previstos e as ocorrências virtuais das
+recorrências até a data pedida.
 
 ### Materialização de recorrência
-`src/db/recurrence.ts#generateDates` ancora na `start_date` e avança por
-`interval_count` a cada passo da frequência, gerando as datas realizadas até hoje (pulando
-o que `last_generated_date` já cobriu, com trava de segurança de 1000 ocorrências). Roda
-no boot e logo após criar/editar uma regra.
+
+Cada data é `start_date + n × interval_count` na frequência (dia 31 vira o último dia dos
+meses curtos, sem deslocar os seguintes). O id de cada ocorrência é um UUID v3 de
+`regra:data` (igual ao `UUID.nameUUIDFromBytes` do Java), e o índice único
+`(recurrence_id, occurrence_date)` impede duplicatas. `src/db/recurrence.ts` grava como
+`PROJECTED`, numa transação, as ocorrências até hoje que `last_generated_date` ainda não
+cobriu; roda no boot, ao voltar ao app e após salvar uma regra. Editar ou excluir "só esta"
+grava uma linha para aquela data; "esta e as próximas" encerra a regra na véspera e cria
+uma nova.
 
 ### Ciclo do boleto
+
 `PROJECTED` (criado pelo toggle "previsto" no formulário) → aparece em "Próximos
 vencimentos" na Home → botão **Pagar** chama `confirmTransaction` → vira `CONFIRMED` e
 passa a contar no saldo.
@@ -172,9 +185,10 @@ passa a contar no saldo.
   `useLiveQuery` para reatividade sem Redux/observables.
 - **Saldo calculado, não armazenado**: evita inconsistências; o custo é recalcular em
   memória (trivial para o volume de um app pessoal).
-- **Tema próprio com `StyleSheet`** em vez de uma lib de UI: controle total do visual
-  (inspirado no Instagram) e menos uma dependência (a preferência é por poucas deps, dado o
-  cuidado com supply-chain).
+- **styled-components com tema próprio** em vez de uma lib de UI: tokens em `src/theme`,
+  claro/escuro, e só `src/components` importa styled-components (regra de lint).
+- **Regras de negócio em `src/domain`**: funções puras, sem React nem banco, com cobertura
+  mínima exigida no CI.
 - **Espelhar o servidor** no schema: troca o custo de um mapeamento complexo de sync por
   um pouco de disciplina no modelo local.
 
@@ -182,6 +196,7 @@ passa a contar no saldo.
 
 O schema local é um subconjunto do schema do servidor (sem `users`/`invite_codes`, que são
 responsabilidade do backend). O caminho previsto:
+
 1. **Backup no Google Drive** — exporta/importa o SQLite (ou um dump JSON) cifrado.
 2. **SaaS** — sincronização incremental usando `updated_at` / `deleted_at` e `external_id`
    para dedup, reaproveitando os mesmos enums e nomes de campo do servidor.

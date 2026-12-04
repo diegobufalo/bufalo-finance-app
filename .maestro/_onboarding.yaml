@@ -1,0 +1,15 @@
+# Sub-fluxo: instala limpo e conclui o primeiro uso em pt-BR com saldo de R$ 100,00.
+appId: com.dbufalo.bufalofinanceapp
+tags:
+  - util
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: start
+- tapOn:
+    id: opening-balance
+- inputText: '10000'
+- hideKeyboard
+- tapOn:
+    id: start

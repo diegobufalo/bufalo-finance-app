@@ -1,0 +1,4 @@
+appId: com.dbufalo.bufalofinanceapp
+---
+- runFlow: _onboarding.yaml
+- assertVisible: 'R$ 100,00'

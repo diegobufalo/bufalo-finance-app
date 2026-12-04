@@ -1,0 +1,17 @@
+# Lança uma conta futura (fica prevista) e marca como paga pela Home.
+appId: com.dbufalo.bufalofinanceapp
+---
+- runFlow: _onboarding.yaml
+- tapOn: 'Saídas'
+- tapOn: 'Adicionar'
+- tapOn:
+    id: amount
+- inputText: '3000'
+- hideKeyboard
+- tapOn:
+    id: projected
+- tapOn:
+    id: save
+- tapOn: 'Início'
+- tapOn: 'Pagar.*'
+- assertVisible: 'R$ 70,00'
