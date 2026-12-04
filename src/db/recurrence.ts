@@ -12,9 +12,9 @@ export function occurrenceDescription(rule: RecurrenceRule, index: number): stri
 }
 
 /**
- * Grava como lançamento previsto (PROJECTED) toda ocorrência de regra ativa com data até
- * `today` que ainda não foi gravada. O saldo só muda quando o usuário confirma ("Pagar" ou
- * "Recebi").
+ * Grava toda ocorrência de regra ativa com data até `today` que ainda não foi gravada. Entra
+ * como prevista (PROJECTED), e o saldo só muda quando o usuário confirma ("Pagar" ou
+ * "Recebi"); em regra com `autoConfirm` já entra confirmada.
  *
  * Tudo roda numa única transação do banco, e cada lançamento usa o id derivado de regra +
  * data com o índice único (recurrence_id, occurrence_date): rodar de novo, ou ser
@@ -41,7 +41,7 @@ export function materializeRecurrences(today: ISODate = todayISO()): void {
             accountId: rule.accountId,
             categoryId: rule.categoryId,
             type: rule.type,
-            status: 'PROJECTED',
+            status: rule.autoConfirm ? 'CONFIRMED' : 'PROJECTED',
             amountMinor: rule.amountMinor,
             currency: rule.currency,
             description: occurrenceDescription(rule, occ.index),

@@ -54,6 +54,8 @@ const ruleRow = z.object({
   count: z.number().int().nullable(),
   lastGeneratedDate: z.string().nullable(),
   active: z.boolean(),
+  // Backups anteriores a esta opção não têm o campo.
+  autoConfirm: z.boolean().default(false),
 });
 
 const transactionRow = z.object({

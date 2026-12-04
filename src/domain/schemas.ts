@@ -62,6 +62,7 @@ export const recurrenceSchema = z
     startDate: isoDate,
     endDate: isoDate.nullable().optional(),
     count: z.number().int().min(1, 'count_invalid').max(1000).nullable().optional(),
+    autoConfirm: z.boolean().optional(),
   })
   .refine((r) => !r.endDate || r.endDate >= r.startDate, {
     message: 'end_before_start',

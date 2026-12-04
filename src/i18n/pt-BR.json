@@ -202,7 +202,11 @@
     },
     "times_one": "{{count}} vez",
     "times_other": "{{count}} vezes",
-    "until": "até {{date}}"
+    "until": "até {{date}}",
+    "autoPay": "Pagar automaticamente",
+    "autoReceive": "Receber automaticamente",
+    "autoConfirmHint": "Ligado: no dia de cada ocorrência o lançamento já entra como pago ou recebido e conta no saldo, sem precisar confirmar. As ocorrências já vencidas também são confirmadas ao salvar.",
+    "auto": "automático"
   },
   "settings": {
     "currency": "Moeda padrão",

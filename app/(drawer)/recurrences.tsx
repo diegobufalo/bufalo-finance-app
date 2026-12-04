@@ -30,6 +30,7 @@ export default function RecurrencesScreen() {
               ? t('recurrence.until', { date: f.date(item.endDate) })
               : null,
             item.accountName,
+            item.autoConfirm ? t('recurrence.auto') : null,
             item.active ? null : t('recurrence.paused'),
           ].filter(Boolean);
           const amount = f.money(item.amountMinor, item.currency);

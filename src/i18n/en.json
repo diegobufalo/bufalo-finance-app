@@ -202,7 +202,11 @@
     },
     "times_one": "{{count}} time",
     "times_other": "{{count}} times",
-    "until": "until {{date}}"
+    "until": "until {{date}}",
+    "autoPay": "Pay automatically",
+    "autoReceive": "Receive automatically",
+    "autoConfirmHint": "On: each occurrence counts as paid or received on its date and enters the balance, with no need to confirm. Overdue occurrences are confirmed too when you save.",
+    "auto": "automatic"
   },
   "settings": {
     "currency": "Default currency",

@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { assertTransferAllowed, defaultStatusFor } from '@/domain/balance';
 import type { CurrencyCode } from '@/domain/currency';
 import { type ISODate, todayISO } from '@/domain/dates';
@@ -221,6 +221,7 @@ export type RecurrenceInput = {
   startDate: ISODate;
   endDate?: ISODate | null;
   count?: number | null;
+  autoConfirm?: boolean;
 };
 
 function ruleFields(input: RecurrenceInput) {
@@ -236,6 +237,7 @@ function ruleFields(input: RecurrenceInput) {
     startDate: input.startDate,
     endDate: input.endDate ?? null,
     count: input.count ?? null,
+    autoConfirm: input.autoConfirm ?? false,
   };
 }
 
@@ -247,13 +249,30 @@ export async function createRecurrence(input: RecurrenceInput): Promise<string> 
 
 /**
  * Edita a regra inteira. Vale para as ocorrências ainda não gravadas; os lançamentos já
- * gravados (confirmados ou previstos) ficam como estão e podem ser editados um a um.
+ * gravados ficam como estão e podem ser editados um a um. A exceção é ligar `autoConfirm`:
+ * as ocorrências previstas com data até hoje passam a confirmadas.
  */
 export async function updateRecurrence(id: string, input: RecurrenceInput): Promise<void> {
-  await db
-    .update(recurrenceRules)
-    .set({ ...ruleFields(input), updatedAt: now() })
-    .where(eq(recurrenceRules.id, id));
+  const today = todayISO();
+  db.transaction((t) => {
+    t.update(recurrenceRules)
+      .set({ ...ruleFields(input), updatedAt: now() })
+      .where(eq(recurrenceRules.id, id))
+      .run();
+    if (input.autoConfirm) {
+      t.update(transactions)
+        .set({ status: 'CONFIRMED', updatedAt: now() })
+        .where(
+          and(
+            eq(transactions.recurrenceId, id),
+            eq(transactions.status, 'PROJECTED'),
+            lte(transactions.occurredOn, today),
+            isNull(transactions.deletedAt),
+          ),
+        )
+        .run();
+    }
+  });
 }
 
 export async function setRecurrenceActive(id: string, active: boolean): Promise<void> {
@@ -373,6 +392,7 @@ export async function editOccurrence(
           endDate: rule.endDate,
           count: rule.count,
           active: rule.active,
+          autoConfirm: rule.autoConfirm,
           lastGeneratedDate: handledThrough,
         })
         .run();

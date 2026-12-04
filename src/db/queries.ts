@@ -320,6 +320,7 @@ export function useRecurrences() {
         count: recurrenceRules.count,
         endDate: recurrenceRules.endDate,
         active: recurrenceRules.active,
+        autoConfirm: recurrenceRules.autoConfirm,
         accountName: accounts.name,
         categoryName: categories.name,
         categoryColor: categories.color,

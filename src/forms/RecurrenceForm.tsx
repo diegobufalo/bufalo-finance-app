@@ -12,6 +12,7 @@ import {
   PrimaryButton,
   SecondaryButton,
   Segmented,
+  SwitchField,
   TextField,
 } from '@/components/form';
 import { useAppTheme } from '@/components/ThemeProvider';
@@ -52,6 +53,7 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
   const [endDate, setEndDate] = useState<ISODate>(todayISO());
   const [count, setCount] = useState('12');
   const [description, setDescription] = useState('');
+  const [autoConfirm, setAutoConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -85,6 +87,7 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
       setEndDate(row.endDate);
     }
     setDescription(row.description ?? '');
+    setAutoConfirm(row.autoConfirm);
     setLoaded(true);
   }
 
@@ -104,6 +107,7 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
       startDate,
       endDate: endMode === 'date' ? endDate : null,
       count: endMode === 'count' ? Number.parseInt(count, 10) || 0 : null,
+      autoConfirm,
     };
     const err = firstError(recurrenceSchema.safeParse(input));
     if (err) return setError(err);
@@ -227,6 +231,13 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
             error={error === 'count_invalid' ? t('errors.count_invalid') : null}
           />
         ) : null}
+        <SwitchField
+          testID="auto-confirm"
+          label={t(type === 'INCOME' ? 'recurrence.autoReceive' : 'recurrence.autoPay')}
+          hint={t('recurrence.autoConfirmHint')}
+          value={autoConfirm}
+          onChange={setAutoConfirm}
+        />
         <TextField
           label={t('tx.description')}
           value={description}

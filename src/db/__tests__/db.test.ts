@@ -13,6 +13,7 @@ import {
   editOccurrence,
   ensureSettings,
   type RecurrenceInput,
+  updateRecurrence,
 } from '../mutations';
 import { materializeRecurrences } from '../recurrence';
 import { recurrenceRules, settings, transactions } from '../schema';
@@ -105,6 +106,44 @@ describe('materializeRecurrences', () => {
         })
         .run(),
     ).toThrow();
+  });
+});
+
+describe('pagar automaticamente', () => {
+  it('ocorrências vencidas já entram confirmadas', async () => {
+    const id = await createRecurrence(rule({ autoConfirm: true }));
+    materializeRecurrences('2026-03-15');
+    expect(rows(id).map((r) => [r.occurrenceDate, r.status])).toEqual([
+      ['2026-01-31', 'CONFIRMED'],
+      ['2026-02-28', 'CONFIRMED'],
+    ]);
+  });
+
+  it('ligar depois confirma as previstas até hoje', async () => {
+    const id = await createRecurrence(rule({ startDate: '2026-01-31' }));
+    materializeRecurrences('2026-03-15');
+    expect(rows(id).every((r) => r.status === 'PROJECTED')).toBe(true);
+    await updateRecurrence(id, rule({ autoConfirm: true }));
+    expect(rows(id).every((r) => r.status === 'CONFIRMED')).toBe(true);
+  });
+
+  it('"esta e as próximas" mantém a opção na regra nova', async () => {
+    const id = await createRecurrence(rule({ autoConfirm: true }));
+    materializeRecurrences('2026-03-15');
+    await editOccurrence('following', id, '2026-02-28', {
+      type: 'EXPENSE',
+      accountId: brl,
+      amountMinor: 2000,
+      currency: 'BRL',
+      occurredOn: '2026-02-28',
+      status: 'CONFIRMED',
+    });
+    const active = mockDb
+      .select()
+      .from(recurrenceRules)
+      .where(isNull(recurrenceRules.deletedAt))
+      .all();
+    expect(active.map((r) => r.autoConfirm)).toEqual([true, true]);
   });
 });
 

@@ -37,8 +37,9 @@ Docs detalhados: `docs/ARCHITECTURE.md`, `docs/TECHNICAL.md`, `docs/SETUP.md` (�
   `src/db/mutations.ts`.
 - **Saldo** não é persistido: `src/domain/balance.ts` (só `CONFIRMED` com data até hoje).
   **Projeção** em `src/domain/projection.ts`.
-- **Recorrências**: `src/db/recurrence.ts` grava como `PROJECTED` as ocorrências até hoje;
-  as futuras são virtuais. Editar/excluir uma ocorrência pergunta "só esta" ou "esta e as
+- **Recorrências**: `src/db/recurrence.ts` grava como `PROJECTED` as ocorrências até hoje
+  (`CONFIRMED` se a regra tem `autoConfirm`); as futuras são virtuais e aparecem nas listas
+  via `useEntries`. Editar/excluir uma ocorrência pergunta "só esta" ou "esta e as
   próximas" (`editOccurrence`/`deleteOccurrence`).
 
 ## Banco

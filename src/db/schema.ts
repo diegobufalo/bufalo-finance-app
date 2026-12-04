@@ -87,6 +87,8 @@ export const recurrenceRules = sqliteTable(
     count: integer('count'),
     lastGeneratedDate: text('last_generated_date'),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    // Ligado: cada ocorrência já entra como confirmada no dia dela, sem "Pagar"/"Recebi".
+    autoConfirm: integer('auto_confirm', { mode: 'boolean' }).notNull().default(false),
     ...timestamps,
   },
   (t) => [index('idx_recurrence_active').on(t.active, t.deletedAt)],
