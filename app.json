@@ -1,15 +1,18 @@
 {
   "expo": {
-    "name": "bufalo-finance-app",
+    "name": "Bufalo Finance",
     "slug": "bufalo-finance-app",
     "scheme": "bufalofinance",
     "version": "1.0.0",
     "orientation": "portrait",
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Usado para desbloquear o Bufalo Finance."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -27,7 +30,16 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-localization",
+      "expo-notifications",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Usado para desbloquear o Bufalo Finance."
+        }
+      ],
+      "@sentry/react-native/expo"
     ],
     "extra": {
       "router": {},
