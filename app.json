@@ -3,9 +3,8 @@
     "name": "Bufalo Finance",
     "slug": "bufalo-finance",
     "scheme": "bufalofinance",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
-    "newArchEnabled": true,
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -48,7 +47,8 @@
         }
       ],
       "@sentry/react-native/expo",
-      "expo-updates"
+      "expo-updates",
+      "expo-font"
     ],
     "extra": {
       "router": {},
