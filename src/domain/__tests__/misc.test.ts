@@ -12,6 +12,7 @@ import {
 import {
   digitsToMinor,
   formatAmount,
+  formatHiddenMoney,
   formatMoney,
   formatSigned,
   splitInstallments,
@@ -25,7 +26,7 @@ import {
   shiftPeriod,
   togglePeriodMode,
 } from '../period';
-import { expensesByCategory, monthlyEvolution } from '../reports';
+import { compareWithAverage, expensesByCategory, monthlyEvolution } from '../reports';
 import {
   accountSchema,
   categorySchema,
@@ -58,6 +59,11 @@ describe('money', () => {
     expect(formatAmount(123456, 'en')).toBe('1,234.56');
     expect(formatSigned(-500, 'USD', 'en')).toBe('− $5.00');
     expect(formatSigned(500, 'USD', 'en')).toBe('+ $5.00');
+  });
+
+  it('valor oculto mantém só o símbolo da moeda', () => {
+    expect(formatHiddenMoney('BRL', 'pt-BR').replace(/\s/g, ' ')).toBe('R$ •••••');
+    expect(formatHiddenMoney('USD', 'en')).toBe('$•••••');
   });
 
   it('dígitos entram pela direita', () => {
@@ -157,6 +163,54 @@ describe('reports', () => {
     expect(expensesByCategory(rows, '2025-01', 'BRL')).toEqual([]);
   });
 
+  it('gasto dividido entra em cada categoria pela parte', () => {
+    const split = {
+      type: 'EXPENSE' as const,
+      amountMinor: 1000,
+      currency: 'BRL',
+      occurredOn: '2026-06-02',
+      categoryId: null,
+      splits: [
+        { categoryId: 'food', amountMinor: 600 },
+        { categoryId: 'home', amountMinor: 400 },
+      ],
+    };
+    expect(expensesByCategory([split], '2026-06', 'BRL')).toEqual([
+      { categoryId: 'food', totalMinor: 600, share: 0.6 },
+      { categoryId: 'home', totalMinor: 400, share: 0.4 },
+    ]);
+  });
+
+  it('compara o mês com a média dos 3 anteriores, proporcional ao dia', () => {
+    const e = (occurredOn: string, amountMinor: number, categoryId: string | null) => ({
+      type: 'EXPENSE' as const,
+      amountMinor,
+      currency: 'BRL',
+      occurredOn,
+      categoryId,
+    });
+    const history = [
+      e('2026-03-05', 300, 'food'),
+      e('2026-04-05', 300, 'food'),
+      e('2026-05-05', 300, 'food'),
+      e('2026-02-05', 9999, 'food'),
+      e('2026-05-05', 600, 'fun'),
+      e('2026-06-02', 250, 'food'),
+      e('2026-06-03', 50, 'new'),
+    ];
+    // Dia 15 de 30: metade da média de 300.
+    expect(compareWithAverage(history, '2026-06', 'BRL', '2026-06-15')).toEqual([
+      { categoryId: 'food', currentMinor: 250, expectedMinor: 150, diffMinor: 100, ratio: 2 / 3 },
+      { categoryId: 'fun', currentMinor: 0, expectedMinor: 100, diffMinor: -100, ratio: -1 },
+      { categoryId: 'new', currentMinor: 50, expectedMinor: 0, diffMinor: 50, ratio: null },
+    ]);
+    // Mês fechado usa a média inteira.
+    expect(compareWithAverage(history, '2026-06', 'BRL', '2026-07-01')[0]).toMatchObject({
+      categoryId: 'fun',
+      expectedMinor: 200,
+    });
+  });
+
   it('evolução mensal', () => {
     expect(monthlyEvolution(rows, '2026-06-10', 2, 'BRL')).toEqual([
       { month: '2026-05', income: 1000, expense: 0 },
@@ -199,6 +253,11 @@ describe('schemas', () => {
         }),
       ),
     ).toBe('name_required');
+    const card = { name: 'C', type: 'BANK_CREDIT', currency: 'BRL', openingBalanceMinor: 0 };
+    expect(firstError(accountSchema.safeParse({ ...card, closingDay: 5 }))).toBe(
+      'card_days_required',
+    );
+    expect(firstError(accountSchema.safeParse({ ...card, closingDay: 5, dueDay: 12 }))).toBeNull();
     expect(firstError(categorySchema.safeParse({ name: 'X', kind: 'INCOME' }))).toBeNull();
     const rec = {
       type: 'EXPENSE',
@@ -223,11 +282,36 @@ describe('schemas', () => {
 });
 
 describe('backup', () => {
-  const data = { accounts: [], categories: [], recurrenceRules: [], transactions: [] };
+  const data = {
+    accounts: [],
+    categories: [],
+    recurrenceRules: [],
+    transactions: [],
+    transactionSplits: [],
+    assets: [],
+    assetValuations: [],
+    budgets: [],
+    goals: [],
+    goalMovements: [],
+  };
 
   it('ida e volta', () => {
     const b = buildBackup(data, new Date('2026-01-01T00:00:00Z'));
     expect(parseBackup(JSON.stringify(b))).toEqual(b);
+  });
+
+  it('lê backup da versão 1, sem as tabelas novas', () => {
+    const {
+      transactionSplits: _s,
+      assets: _a,
+      assetValuations: _v,
+      budgets: _b,
+      goals: _g,
+      goalMovements: _m,
+      ...v1Data
+    } = data;
+    const v1 = { format: 'bufalo-finance-backup', version: 1, exportedAt: 'x', data: v1Data };
+    expect(parseBackup(JSON.stringify(v1)).data.transactionSplits).toEqual([]);
   });
 
   it('rejeita arquivo inválido', () => {

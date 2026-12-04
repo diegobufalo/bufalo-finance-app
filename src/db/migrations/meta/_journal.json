@@ -22,6 +22,62 @@
       "when": 1796362101620,
       "tag": "0002_recurrence_auto_confirm",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796393948453,
+      "tag": "0003_settings_hide_amounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796394074630,
+      "tag": "0004_transaction_splits",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796394522461,
+      "tag": "0005_card_invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796394813458,
+      "tag": "0006_card_installments",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796394937279,
+      "tag": "0007_assets",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796395183873,
+      "tag": "0008_budgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796395416486,
+      "tag": "0009_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796395793916,
+      "tag": "0010_spendable_setting",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?OFX OFXHEADER="200" VERSION="211" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
+<OFX>
+  <CREDITCARDMSGSRSV1>
+    <CCSTMTTRNRS>
+      <TRNUID>1</TRNUID>
+      <CCSTMTRS>
+        <CURDEF>BRL</CURDEF>
+        <CCACCTFROM><ACCTID>5555********1234</ACCTID></CCACCTFROM>
+        <BANKTRANLIST>
+          <DTSTART>20260506</DTSTART>
+          <DTEND>20260605</DTEND>
+          <STMTTRN>
+            <TRNTYPE>DEBIT</TRNTYPE>
+            <DTPOSTED>20260510</DTPOSTED>
+            <TRNAMT>-39.90</TRNAMT>
+            <FITID>c-1</FITID>
+            <NAME>Streaming Ação</NAME>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CREDIT</TRNTYPE>
+            <DTPOSTED>20260520</DTPOSTED>
+            <TRNAMT>10</TRNAMT>
+            <FITID>c-2</FITID>
+            <NAME>Estorno</NAME>
+          </STMTTRN>
+        </BANKTRANLIST>
+      </CCSTMTRS>
+    </CCSTMTTRNRS>
+  </CREDITCARDMSGSRSV1>
+</OFX>

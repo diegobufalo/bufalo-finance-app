@@ -6,6 +6,7 @@ import { styled } from 'styled-components/native';
 import {
   confirmOccurrence,
   confirmTransaction,
+  deleteInstallments,
   deleteOccurrence,
   deleteTransaction,
   unconfirmTransaction,
@@ -20,6 +21,7 @@ import {
   type Entry,
   type EntryFilter,
   entryState,
+  focusCategory,
   matchesFilter,
   NO_CATEGORY,
   normalizeSearch,
@@ -77,6 +79,8 @@ const SHARES_COLLAPSED = 5;
 
 type Names = {
   category: (id: string | null) => { name: string; icon: string | null; color: string | null };
+  /** Categoria do lançamento; um dividido mostra as categorias das partes. */
+  entryCategory: (e: Entry) => { name: string; icon: string | null; color: string | null };
   account: (id: string) => string;
 };
 
@@ -107,13 +111,24 @@ export function TransactionList({ type }: { type: 'INCOME' | 'EXPENSE' }) {
 
   const names = useMemo<Names>(() => {
     const accs = new Map((accounts ?? []).map((a) => [a.id, a.name]));
+    const category: Names['category'] = (id) => {
+      const c = id ? categoryMap.get(id) : undefined;
+      return c
+        ? { name: c.name, icon: c.icon, color: c.color }
+        : { name: t('list.noCategory'), icon: null, color: null };
+    };
     return {
-      category: (id) => {
-        const c = id ? categoryMap.get(id) : undefined;
-        return c
-          ? { name: c.name, icon: c.icon, color: c.color }
-          : { name: t('list.noCategory'), icon: null, color: null };
-      },
+      category,
+      entryCategory: (e) =>
+        e.splits?.length
+          ? {
+              name: t('list.split', {
+                names: e.splits.map((p) => category(p.categoryId).name).join(', '),
+              }),
+              icon: 'pie-chart',
+              color: null,
+            }
+          : category(e.categoryId),
       account: (id) => accs.get(id) ?? t('list.unknownAccount'),
     };
   }, [accounts, categoryMap, t]);
@@ -123,7 +138,7 @@ export function TransactionList({ type }: { type: 'INCOME' | 'EXPENSE' }) {
     if (!term) return entries;
     return entries.filter((e) =>
       normalizeSearch(
-        [e.description, names.category(e.categoryId).name, names.account(e.accountId), e.label]
+        [e.description, names.entryCategory(e).name, names.account(e.accountId), e.label]
           .filter(Boolean)
           .join(' '),
       ).includes(term),
@@ -133,7 +148,9 @@ export function TransactionList({ type }: { type: 'INCOME' | 'EXPENSE' }) {
   const visible = useMemo(
     () =>
       sortEntries(
-        searched.filter((e) => matchesFilter(e, filter, today)),
+        searched
+          .filter((e) => matchesFilter(e, filter, today))
+          .map((e) => focusCategory(e, filter.categoryId)),
         filter.status,
       ),
     [searched, filter, today],
@@ -435,6 +452,9 @@ function entryActions(
       if (recurring) {
         const scope = await chooseScope('delete');
         if (scope) await deleteOccurrence(scope, e.ruleId!, e.occurrenceDate!);
+      } else if (e.installmentGroupId) {
+        const scope = await chooseScope('delete', true);
+        if (scope) await deleteInstallments(scope, e.id);
       } else if (await confirmDestructive(t('tx.deleteTitle'), t('tx.deleteMessage'))) {
         await deleteTransaction(e.id);
       }
@@ -529,7 +549,7 @@ const EntryRow = memo(function EntryRow({
   const f = useFormat();
   const isIncome = entry.type === 'INCOME';
   const state = entryState(entry, today);
-  const cat = names.category(entry.categoryId);
+  const cat = names.entryCategory(entry);
   const amount = f.money(entry.amountMinor, entry.currency as CurrencyCode);
   const title = entryTitle(entry, names, t);
   const stateLabel =

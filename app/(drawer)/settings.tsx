@@ -57,6 +57,22 @@ export default function SettingsScreen() {
         />
       </Card>
 
+      <SectionTitle>{t('settings.budget')}</SectionTitle>
+      <Card style={{ gap: 16 }}>
+        <SwitchField
+          label={t('settings.budgetProjected')}
+          hint={t('settings.budgetProjectedHint')}
+          value={settings.budgetIncludesProjected}
+          onChange={(v) => updateSettings({ budgetIncludesProjected: v })}
+        />
+        <SwitchField
+          label={t('settings.spendableBudget')}
+          hint={t('settings.spendableBudgetHint')}
+          value={settings.spendableIncludesBudget}
+          onChange={(v) => updateSettings({ spendableIncludesBudget: v })}
+        />
+      </Card>
+
       <SectionTitle>{t('settings.security')}</SectionTitle>
       <Card style={{ gap: 16 }}>
         <SwitchField

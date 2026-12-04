@@ -21,12 +21,15 @@ import {
   updateAccount,
   type AccountInput,
 } from '@/db/mutations';
-import { useAccount, useSettings } from '@/db/queries';
+import { useAccount, useAccounts, useSettings } from '@/db/queries';
 import { CURRENCY_CODES, CURRENCY_SYMBOLS, type CurrencyCode } from '@/domain/currency';
 import { accountSchema, firstError } from '@/domain/schemas';
 import { PRESET_COLORS } from '@/theme';
+import { Txt } from '@/components/ui';
 
-type AccType = 'WALLET' | 'BANK_CHECKING' | 'BANK_CREDIT';
+import { ACCOUNT_TYPES, type AccountType, isAvailable } from '@/domain/balance';
+
+type AccType = AccountType;
 
 function parseDay(v: string): number | null {
   const n = Number.parseInt(v, 10);
@@ -48,6 +51,8 @@ export function AccountForm({ accountId }: { accountId?: string }) {
   const [creditLimitMinor, setCreditLimitMinor] = useState(0);
   const [closingDay, setClosingDay] = useState('');
   const [dueDay, setDueDay] = useState('');
+  const [paymentAccountId, setPaymentAccountId] = useState<string | null>(null);
+  const { data: allAccounts } = useAccounts();
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -65,7 +70,11 @@ export function AccountForm({ accountId }: { accountId?: string }) {
     setName(row.name);
     setType(row.type);
     setCurrency(row.currency as CurrencyCode);
-    setOpeningBalanceMinor(row.openingBalanceMinor);
+    // No cartão, o saldo inicial é a fatura em aberto: gravado negativo, mostrado positivo.
+    setOpeningBalanceMinor(
+      row.type === 'BANK_CREDIT' ? -row.openingBalanceMinor : row.openingBalanceMinor,
+    );
+    setPaymentAccountId(row.paymentAccountId ?? null);
     setColor(row.color ?? PRESET_COLORS[5]);
     setIcon(row.icon ?? 'wallet');
     setCreditLimitMinor(row.creditLimitMinor ?? 0);
@@ -81,11 +90,15 @@ export function AccountForm({ accountId }: { accountId?: string }) {
     currency,
     color,
     icon,
-    openingBalanceMinor,
+    openingBalanceMinor: isCredit ? -openingBalanceMinor : openingBalanceMinor,
     creditLimitMinor: isCredit ? creditLimitMinor : null,
     closingDay: isCredit ? parseDay(closingDay) : null,
     dueDay: isCredit ? parseDay(dueDay) : null,
+    paymentAccountId: isCredit ? paymentAccountId : null,
   };
+  const payers = (allAccounts ?? []).filter(
+    (a) => a.currency === currency && isAvailable(a) && a.id !== accountId,
+  );
 
   async function handleSave() {
     const err = firstError(accountSchema.safeParse(input));
@@ -126,18 +139,19 @@ export function AccountForm({ accountId }: { accountId?: string }) {
           onChangeText={setName}
           placeholder={t('account.namePlaceholder')}
           maxLength={60}
-          error={error ? t(`errors.${error}`) : null}
+          error={error && error !== 'card_days_required' ? t(`errors.${error}`) : null}
           testID="account-name"
         />
         <Segmented<AccType>
           label={t('account.type')}
-          options={(['WALLET', 'BANK_CHECKING', 'BANK_CREDIT'] as const).map((v) => ({
+          options={ACCOUNT_TYPES.map((v) => ({
             label: t(`account.types.${v}`),
             value: v,
           }))}
           value={type}
           onChange={setType}
         />
+        {type === 'INVESTMENT' ? <Txt $variant="caption">{t('account.investmentHint')}</Txt> : null}
         <PickerField
           label={t('account.currency')}
           items={CURRENCY_CODES.map((c) => ({ label: `${CURRENCY_SYMBOLS[c]} · ${c}`, value: c }))}
@@ -173,6 +187,20 @@ export function AccountForm({ accountId }: { accountId?: string }) {
               keyboardType="number-pad"
               placeholder={t('account.dayPlaceholder')}
               maxLength={2}
+              error={error === 'card_days_required' ? t('errors.card_days_required') : null}
+            />
+            <PickerField
+              label={t('account.paymentAccount')}
+              hint={t('account.paymentAccountHint')}
+              items={payers.map((a) => ({
+                label: a.name,
+                value: a.id,
+                icon: a.icon,
+                color: a.color,
+              }))}
+              value={paymentAccountId}
+              onSelect={setPaymentAccountId}
+              placeholder={t('account.noPaymentAccount')}
             />
           </>
         ) : null}

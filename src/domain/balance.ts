@@ -2,6 +2,29 @@ import type { CurrencyCode } from './currency';
 import type { ISODate } from './dates';
 
 export type TxType = 'INCOME' | 'EXPENSE' | 'TRANSFER';
+
+export const ACCOUNT_TYPES = ['WALLET', 'BANK_CHECKING', 'BANK_CREDIT', 'INVESTMENT'] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
+
+/**
+ * Conta de corretora: guarda dinheiro investido. O saldo dela é o que foi aportado menos o
+ * que foi resgatado, e fica fora do saldo disponível.
+ */
+export function isInvestment(a: { type?: string }): boolean {
+  return a.type === 'INVESTMENT';
+}
+
+export function isCreditCard(a: { type?: string }): boolean {
+  return a.type === 'BANK_CREDIT';
+}
+
+/**
+ * Dinheiro disponível: carteiras e contas correntes. Compra no cartão só sai daqui quando a
+ * fatura é paga, e corretora é dinheiro investido.
+ */
+export function isAvailable(a: { type?: string }): boolean {
+  return !isCreditCard(a) && !isInvestment(a);
+}
 export type TxStatus = 'CONFIRMED' | 'PROJECTED';
 
 /** Linha mínima de lançamento usada nos cálculos de saldo. */
@@ -12,6 +35,8 @@ export type LedgerRow = {
   status: TxStatus;
   amountMinor: number;
   occurredOn: ISODate;
+  /** Mês da fatura ('yyyy-MM') em lançamentos do cartão e pagamentos de fatura. */
+  invoiceMonth?: string | null;
 };
 
 export type AccountSeed = { id: string; openingBalanceMinor: number };

@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HamburgerButton } from '@/components/HamburgerButton';
+import { HideAmountsButton } from '@/components/HideAmountsButton';
 import { useAppTheme } from '@/components/ThemeProvider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -42,7 +43,11 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: t('nav.home'), tabBarIcon: icon('home', 'home-outline') }}
+        options={{
+          title: t('nav.home'),
+          tabBarIcon: icon('home', 'home-outline'),
+          headerRight: () => <HideAmountsButton />,
+        }}
       />
       <Tabs.Screen
         name="income"
@@ -56,6 +61,13 @@ export default function TabsLayout() {
         options={{
           title: t('nav.expenses'),
           tabBarIcon: icon('arrow-up-circle', 'arrow-up-circle-outline'),
+        }}
+      />
+      <Tabs.Screen
+        name="projection"
+        options={{
+          title: t('nav.projection'),
+          tabBarIcon: icon('analytics', 'analytics-outline'),
         }}
       />
     </Tabs>

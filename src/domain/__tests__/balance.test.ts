@@ -3,6 +3,7 @@ import {
   computeBalances,
   defaultStatusFor,
   flowsByCurrency,
+  isInvestment,
   type LedgerRow,
   totalsByCurrency,
   TransferCurrencyError,
@@ -102,4 +103,9 @@ describe('defaultStatusFor', () => {
     expect(defaultStatusFor(TODAY, TODAY)).toBe('CONFIRMED');
     expect(defaultStatusFor('2026-01-01', TODAY)).toBe('CONFIRMED');
   });
+});
+
+it('corretora é conta de investimento', () => {
+  expect(isInvestment({ type: 'INVESTMENT' })).toBe(true);
+  expect(isInvestment({ type: 'BANK_CHECKING' })).toBe(false);
 });

@@ -24,7 +24,7 @@ import {
   setRecurrenceActive,
   updateRecurrence,
 } from '@/db/mutations';
-import { useAccounts, useCategories, useRecurrence, useSettings } from '@/db/queries';
+import { useAccounts, useAssets, useCategories, useRecurrence, useSettings } from '@/db/queries';
 import { materializeRecurrences } from '@/db/recurrence';
 import type { CurrencyCode } from '@/domain/currency';
 import { type ISODate, todayISO } from '@/domain/dates';
@@ -34,7 +34,23 @@ import { firstError, recurrenceSchema } from '@/domain/schemas';
 type Kind = 'INCOME' | 'EXPENSE';
 type EndMode = 'never' | 'date' | 'count';
 
-export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
+export type RecurrencePrefill = {
+  accountId?: string;
+  categoryId?: string;
+  amountMinor?: number;
+  description?: string;
+  frequency?: Frequency;
+  startDate?: ISODate;
+};
+
+export function RecurrenceForm({
+  recurrenceId,
+  prefill,
+}: {
+  recurrenceId?: string;
+  /** Valores iniciais de uma regra nova (ex.: assinatura encontrada nos lançamentos). */
+  prefill?: RecurrencePrefill;
+}) {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const editing = !!recurrenceId;
@@ -54,6 +70,8 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
   const [count, setCount] = useState('12');
   const [description, setDescription] = useState('');
   const [autoConfirm, setAutoConfirm] = useState(false);
+  const [assetId, setAssetId] = useState<string | null>(null);
+  const assets = useAssets();
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -66,8 +84,17 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
     if (!editing) {
       if (!accounts || !settings) return;
       setAccountId(
-        (accounts.find((a) => a.id === settings.lastAccountId) ?? accounts[0])?.id ?? null,
+        (
+          accounts.find((a) => a.id === prefill?.accountId) ??
+          accounts.find((a) => a.id === settings.lastAccountId) ??
+          accounts[0]
+        )?.id ?? null,
       );
+      if (prefill?.categoryId) setCategoryId(prefill.categoryId);
+      if (prefill?.amountMinor) setAmountMinor(prefill.amountMinor);
+      if (prefill?.description) setDescription(prefill.description);
+      if (prefill?.frequency) setFrequency(prefill.frequency);
+      if (prefill?.startDate) setStartDate(prefill.startDate);
       setLoaded(true);
       return;
     }
@@ -88,6 +115,7 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
     }
     setDescription(row.description ?? '');
     setAutoConfirm(row.autoConfirm);
+    setAssetId(row.assetId ?? null);
     setLoaded(true);
   }
 
@@ -108,6 +136,7 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
       endDate: endMode === 'date' ? endDate : null,
       count: endMode === 'count' ? Number.parseInt(count, 10) || 0 : null,
       autoConfirm,
+      assetId,
     };
     const err = firstError(recurrenceSchema.safeParse(input));
     if (err) return setError(err);
@@ -245,6 +274,18 @@ export function RecurrenceForm({ recurrenceId }: { recurrenceId?: string }) {
           placeholder={t('tx.descriptionPlaceholder')}
           maxLength={200}
         />
+        {assets.length > 0 ? (
+          <PickerField
+            label={t('asset.field')}
+            items={[
+              { label: t('asset.none'), value: '' },
+              ...assets.map((a) => ({ label: a.name, value: a.id, icon: a.icon, color: a.color })),
+            ]}
+            value={assetId ?? ''}
+            onSelect={(v) => setAssetId(v || null)}
+            placeholder={t('asset.none')}
+          />
+        ) : null}
         {error &&
         !['amount_required', 'interval_invalid', 'end_before_start', 'count_invalid'].includes(
           error,

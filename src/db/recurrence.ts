@@ -46,6 +46,7 @@ export function materializeRecurrences(today: ISODate = todayISO()): void {
             currency: rule.currency,
             description: occurrenceDescription(rule, occ.index),
             occurredOn: occ.date,
+            assetId: rule.assetId,
           })
           .onConflictDoNothing()
           .run();

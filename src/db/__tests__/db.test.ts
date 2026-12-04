@@ -1,22 +1,46 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { occurrenceId } from '@/domain/recurrence';
-import { exportData, importData } from '../backup';
+import { exportData, importData, transactionsForCsv } from '../backup';
 import {
   confirmOccurrence,
+  addGoalMovement,
+  addValuation,
   confirmTransaction,
+  createGoal,
+  markBudgetAlertsSent,
+  saveBudget,
   createAccount,
+  createAsset,
+  createCardInstallments,
   createInstallments,
   createRecurrence,
   createTransaction,
+  importStatement,
+  deleteInstallments,
   deleteOccurrence,
   deleteRecurrence,
+  deleteTransaction,
+  editInstallments,
   editOccurrence,
   ensureSettings,
+  payInvoice,
   type RecurrenceInput,
+  startInvoiceTracking,
   updateRecurrence,
+  updateTransaction,
 } from '../mutations';
 import { materializeRecurrences } from '../recurrence';
-import { recurrenceRules, settings, transactions } from '../schema';
+import {
+  accounts,
+  assetValuations,
+  budgets,
+  goalMovements,
+  goals,
+  recurrenceRules,
+  settings,
+  transactions,
+  transactionSplits,
+} from '../schema';
 import { createTestDb } from './testDb';
 
 let mockDb: Awaited<ReturnType<typeof createTestDb>>;
@@ -311,6 +335,320 @@ describe('lançamentos', () => {
       [334, 'TV (1/3)'],
       [333, 'TV (2/3)'],
       [333, 'TV (3/3)'],
+    ]);
+  });
+});
+
+describe('lançamento dividido', () => {
+  const parts = (txId: string) =>
+    mockDb
+      .select()
+      .from(transactionSplits)
+      .where(and(eq(transactionSplits.transactionId, txId), isNull(transactionSplits.deletedAt)))
+      .all()
+      .map((s) => [s.categoryId, s.amountMinor]);
+
+  const base = () => ({
+    type: 'EXPENSE' as const,
+    accountId: brl,
+    amountMinor: 1000,
+    currency: 'BRL' as const,
+    occurredOn: '2026-01-10',
+    categoryId: 'food',
+  });
+
+  it('grava as partes e deixa o lançamento sem categoria', async () => {
+    const id = await createTransaction({
+      ...base(),
+      splits: [
+        { categoryId: 'food', amountMinor: 700 },
+        { categoryId: 'home', amountMinor: 300 },
+      ],
+    });
+    expect(
+      mockDb.select().from(transactions).where(eq(transactions.id, id)).get()!.categoryId,
+    ).toBeNull();
+    expect(parts(id)).toEqual([
+      ['food', 700],
+      ['home', 300],
+    ]);
+    expect(transactionsForCsv().map((r) => r.amountMinor)).toEqual([700, 300]);
+  });
+
+  it('editar troca as partes; sem divisão, volta a ter categoria', async () => {
+    const id = await createTransaction({
+      ...base(),
+      splits: [
+        { categoryId: 'food', amountMinor: 500 },
+        { categoryId: 'home', amountMinor: 500 },
+      ],
+    });
+    await updateTransaction(id, { ...base(), splits: null });
+    expect(parts(id)).toEqual([]);
+    expect(
+      mockDb.select().from(transactions).where(eq(transactions.id, id)).get()!.categoryId,
+    ).toBe('food');
+  });
+
+  it('recusa partes que não somam o total', async () => {
+    await expect(
+      createTransaction({
+        ...base(),
+        splits: [
+          { categoryId: 'food', amountMinor: 500 },
+          { categoryId: 'home', amountMinor: 400 },
+        ],
+      }),
+    ).rejects.toThrow('split_sum_mismatch');
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('excluir o lançamento exclui as partes', async () => {
+    const id = await createTransaction({
+      ...base(),
+      splits: [
+        { categoryId: 'food', amountMinor: 500 },
+        { categoryId: 'home', amountMinor: 500 },
+      ],
+    });
+    await deleteTransaction(id);
+    expect(parts(id)).toEqual([]);
+  });
+});
+
+describe('cartão', () => {
+  const account = (id: string) => mockDb.select().from(accounts).where(eq(accounts.id, id)).get()!;
+  const tx = (id: string) =>
+    mockDb.select().from(transactions).where(eq(transactions.id, id)).get()!;
+
+  it('compra no cartão guarda o mês da fatura; pagamento guarda a fatura paga', async () => {
+    const card = await createAccount({
+      name: 'Cartão',
+      type: 'BANK_CREDIT',
+      currency: 'BRL',
+      closingDay: 5,
+      dueDay: 12,
+    });
+    expect(account(card).invoicesSince).toMatch(/^\d{4}-\d{2}$/);
+    const buy = await createTransaction({
+      type: 'EXPENSE',
+      accountId: card,
+      amountMinor: 500,
+      currency: 'BRL',
+      occurredOn: '2026-03-05',
+    });
+    expect(tx(buy).invoiceMonth).toBe('2026-04');
+
+    const pay = await payInvoice({
+      cardId: card,
+      month: '2026-04',
+      fromAccountId: brl,
+      amountMinor: 200,
+      occurredOn: '2026-04-10',
+    });
+    expect(tx(pay)).toMatchObject({
+      type: 'TRANSFER',
+      accountId: brl,
+      transferAccountId: card,
+      invoiceMonth: '2026-04',
+      amountMinor: 200,
+    });
+  });
+
+  it('compra parcelada no cartão grava as parcelas em faturas seguidas', async () => {
+    const card = await createAccount({
+      name: 'C',
+      type: 'BANK_CREDIT',
+      currency: 'BRL',
+      closingDay: 5,
+      dueDay: 12,
+    });
+    const group = await createCardInstallments({
+      accountId: card,
+      amountMinor: 1000,
+      currency: 'BRL',
+      description: 'TV',
+      occurredOn: '2026-03-10',
+      installments: 3,
+    });
+    const parts = () =>
+      mockDb
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.installmentGroupId, group), isNull(transactions.deletedAt)))
+        .orderBy(transactions.installmentIndex)
+        .all();
+    expect(
+      parts().map((r) => [r.installmentIndex, r.amountMinor, r.invoiceMonth, r.status]),
+    ).toEqual([
+      [1, 334, '2026-04', 'CONFIRMED'],
+      [2, 333, '2026-05', 'CONFIRMED'],
+      [3, 333, '2026-06', 'CONFIRMED'],
+    ]);
+
+    const second = parts()[1];
+    await editInstallments('following', second.id, {
+      type: 'EXPENSE',
+      accountId: card,
+      amountMinor: 300,
+      currency: 'BRL',
+      description: 'TV 50"',
+      occurredOn: '2026-04-15',
+    });
+    expect(parts().map((r) => [r.amountMinor, r.description, r.occurredOn])).toEqual([
+      [334, 'TV', '2026-03-10'],
+      [300, 'TV 50"', '2026-04-15'],
+      [300, 'TV 50"', '2026-05-10'],
+    ]);
+
+    await deleteInstallments('one', parts()[2].id);
+    expect(parts()).toHaveLength(2);
+    await deleteInstallments('all', parts()[0].id);
+    expect(parts()).toHaveLength(0);
+  });
+
+  it('lançamento fora do cartão não tem fatura', async () => {
+    const id = await createTransaction({
+      type: 'EXPENSE',
+      accountId: brl,
+      amountMinor: 1,
+      currency: 'BRL',
+      occurredOn: '2026-03-05',
+    });
+    expect(tx(id).invoiceMonth).toBeNull();
+  });
+
+  it('cartão antigo passa a ser acompanhado a partir da fatura aberta', async () => {
+    const card = await createAccount({
+      name: 'C',
+      type: 'BANK_CREDIT',
+      currency: 'BRL',
+      closingDay: 10,
+    });
+    mockDb.update(accounts).set({ invoicesSince: null }).where(eq(accounts.id, card)).run();
+    startInvoiceTracking('2026-03-15');
+    expect(account(card).invoicesSince).toBe('2026-04');
+    expect(account(brl).invoicesSince).toBeNull();
+  });
+});
+
+describe('patrimônios', () => {
+  it('cria com o primeiro valor e guarda cada atualização', async () => {
+    const car = await createAsset(
+      { name: 'Carro', kind: 'VEHICLE', currency: 'BRL' },
+      { valueMinor: 5000000, valuedOn: '2026-01-01' },
+    );
+    await addValuation(car, 4800000, '2026-06-01');
+    const vals = mockDb
+      .select()
+      .from(assetValuations)
+      .where(eq(assetValuations.assetId, car))
+      .all()
+      .map((v) => [v.valuedOn, v.valueMinor]);
+    expect(vals).toEqual([
+      ['2026-01-01', 5000000],
+      ['2026-06-01', 4800000],
+    ]);
+  });
+
+  it('ocorrência de recorrência herda o patrimônio da regra', async () => {
+    const car = await createAsset({ name: 'Carro', kind: 'VEHICLE', currency: 'BRL' });
+    const id = await createRecurrence(rule({ assetId: car, description: 'Seguro' }));
+    materializeRecurrences('2026-02-28');
+    expect(rows(id).map((r) => r.assetId)).toEqual([car, car]);
+  });
+});
+
+describe('importar extrato', () => {
+  it('cria, confirma o previsto e não duplica ao reimportar', async () => {
+    const projectedId = await createTransaction({
+      type: 'EXPENSE',
+      accountId: brl,
+      amountMinor: 8990,
+      currency: 'BRL',
+      occurredOn: '2099-01-01',
+    });
+    const item = (fitId: string, extra = {}) => ({
+      fitId,
+      externalId: `ofx:${brl}:${fitId}`,
+      date: '2026-06-08',
+      type: 'EXPENSE' as const,
+      amountMinor: 8990,
+      description: 'CONTA DE LUZ',
+      categoryId: null,
+      assetId: null,
+      duplicate: false,
+      projectedId: null,
+      ...extra,
+    });
+    const items = [item('A1'), item('A2', { projectedId })];
+    expect(importStatement(brl, 'BRL', items, null)).toEqual({ created: 1, confirmed: 1 });
+    expect(importStatement(brl, 'BRL', items, null)).toEqual({ created: 0, confirmed: 0 });
+    const projected = mockDb
+      .select()
+      .from(transactions)
+      .where(eq(transactions.id, projectedId))
+      .get()!;
+    expect(projected).toMatchObject({ status: 'CONFIRMED', occurredOn: '2026-06-08' });
+    expect(
+      mockDb.select().from(transactions).where(eq(transactions.accountId, brl)).all(),
+    ).toHaveLength(2);
+  });
+});
+
+describe('metas', () => {
+  it('caixinha guarda e retira; meta de emergência guarda os meses', async () => {
+    const box = await createGoal({
+      name: 'Viagem',
+      kind: 'SAVING',
+      accountId: brl,
+      currency: 'BRL',
+      monthlyContributionMinor: 0,
+      emergencyMonths: 6,
+    });
+    await addGoalMovement(box, 1000, '2026-03-01');
+    await addGoalMovement(box, -300, '2026-03-05');
+    const saved = mockDb
+      .select()
+      .from(goalMovements)
+      .all()
+      .reduce((s, m) => s + m.amountMinor, 0);
+    expect(saved).toBe(700);
+    const row = mockDb.select().from(goals).where(eq(goals.id, box)).get()!;
+    expect(row).toMatchObject({ monthlyContributionMinor: null, emergencyMonths: null });
+  });
+});
+
+describe('orçamento', () => {
+  it('salvar de novo no mesmo escopo troca o valor; só um mês cria outra linha', async () => {
+    const base = {
+      categoryId: 'food',
+      currency: 'BRL' as const,
+      month: '2026-03',
+      scope: 'always' as const,
+    };
+    const a = await saveBudget({ ...base, amountMinor: 1000, rollover: true });
+    const b = await saveBudget({ ...base, amountMinor: 1500, rollover: true });
+    await saveBudget({ ...base, scope: 'month', month: '2026-12', amountMinor: 3000 });
+    expect(b).toBe(a);
+    const all = mockDb
+      .select()
+      .from(budgets)
+      .all()
+      .map((r) => [r.month, r.amountMinor, r.startMonth, r.rollover]);
+    expect(all).toEqual([
+      [null, 1500, '2026-03', true],
+      ['2026-12', 3000, '2026-12', false],
+    ]);
+  });
+
+  it('guarda só os avisos do mês atual', async () => {
+    await markBudgetAlertsSent(['2026-02:food:warn'], '2026-02');
+    await markBudgetAlertsSent(['2026-03:food:warn'], '2026-03');
+    await markBudgetAlertsSent(['2026-03:food:over'], '2026-03');
+    expect(JSON.parse(mockDb.select().from(settings).get()!.budgetAlertsSent!)).toEqual([
+      '2026-03:food:warn',
+      '2026-03:food:over',
     ]);
   });
 });

@@ -1,14 +1,36 @@
-import { and, asc, desc, eq, gte, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, isNull, lte, or, type SQL } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo } from 'react';
 import { computeBalances, type LedgerRow } from '@/domain/balance';
 import { addDaysISO, type ISODate, todayISO } from '@/domain/dates';
 import type { Entry } from '@/domain/entries';
-import { type ProjectionInput, type ProjectionRule, virtualOccurrences } from '@/domain/projection';
+import { sortValuations } from '@/domain/assets';
+import { isCreditCard } from '@/domain/balance';
+import { cardDebt, type Invoice } from '@/domain/invoice';
+import type { SimulationInput } from '@/domain/simulation';
+import {
+  invoicesForCard,
+  type ProjectionInput,
+  type ProjectionRule,
+  virtualOccurrences,
+} from '@/domain/projection';
 import { occurrenceKey } from '@/domain/recurrence';
+import { groupSplits, type SplitPart } from '@/domain/splits';
 import { db } from './client';
 import { SETTINGS_ID } from './mutations';
-import { accounts, categories, recurrenceRules, settings, transactions } from './schema';
+import {
+  accounts,
+  assets,
+  assetValuations,
+  budgets,
+  categories,
+  goalMovements,
+  goals,
+  recurrenceRules,
+  settings,
+  transactions,
+  transactionSplits,
+} from './schema';
 
 export function useSettings() {
   const { data } = useLiveQuery(db.select().from(settings).where(eq(settings.id, SETTINGS_ID)));
@@ -53,11 +75,34 @@ export function useAccounts(includeArchived = false) {
   );
 }
 
+/** Partes ativas dos lançamentos divididos, por id do lançamento. */
+export function useSplitsMap(): ReadonlyMap<string, SplitPart[]> {
+  const { data } = useLiveQuery(
+    db.select().from(transactionSplits).where(isNull(transactionSplits.deletedAt)),
+  );
+  return useMemo(() => groupSplits(data ?? []), [data]);
+}
+
+/** Partes de um lançamento dividido (vazio se não for dividido). */
+export function useTransactionSplits(id: string | undefined) {
+  return useLiveQuery(
+    db
+      .select()
+      .from(transactionSplits)
+      .where(
+        and(eq(transactionSplits.transactionId, id ?? ''), isNull(transactionSplits.deletedAt)),
+      ),
+    [id],
+  );
+}
+
 /** Lançamentos não excluídos, com o mínimo para saldo, projeção e relatórios. */
-export function useLedger() {
+export function useLedger(): LedgerEntry[] {
+  const splits = useSplitsMap();
   const { data } = useLiveQuery(
     db
       .select({
+        id: transactions.id,
         accountId: transactions.accountId,
         transferAccountId: transactions.transferAccountId,
         categoryId: transactions.categoryId,
@@ -66,11 +111,16 @@ export function useLedger() {
         amountMinor: transactions.amountMinor,
         currency: transactions.currency,
         occurredOn: transactions.occurredOn,
+        invoiceMonth: transactions.invoiceMonth,
+        installmentIndex: transactions.installmentIndex,
       })
       .from(transactions)
       .where(isNull(transactions.deletedAt)),
   );
-  return data ?? [];
+  return useMemo(
+    () => (data ?? []).map((r) => ({ ...r, splits: splits.get(r.id) ?? null })),
+    [data, splits],
+  );
 }
 
 /** Regras ativas e não excluídas. */
@@ -119,7 +169,12 @@ export function useOccurrenceKeys(): ReadonlySet<string> {
   );
 }
 
-export type LedgerEntry = LedgerRow & { currency: string; categoryId: string | null };
+export type LedgerEntry = LedgerRow & {
+  id: string;
+  currency: string;
+  categoryId: string | null;
+  splits: SplitPart[] | null;
+};
 
 /** Tudo o que a projeção precisa, das contas ativas. */
 export function useProjectionInput(): Omit<ProjectionInput, 'accounts' | 'ledger'> & {
@@ -134,12 +189,48 @@ export function useProjectionInput(): Omit<ProjectionInput, 'accounts' | 'ledger
   return useMemo(
     () => ({
       accounts: accs ?? [],
-      ledger: ledger as LedgerEntry[],
+      ledger,
       rules,
       existingOccurrenceKeys: keys,
       today,
     }),
     [accs, ledger, rules, keys, today],
+  );
+}
+
+export type CardSummary = { invoices: Invoice[]; debtMinor: number };
+
+/** Faturas de cada cartão ativo, com as recorrências no cartão até um ano à frente. */
+export function useCardInvoices(): ReadonlyMap<string, CardSummary> {
+  const input = useProjectionInput();
+  return useMemo(() => {
+    const horizon = addDaysISO(input.today, 366);
+    const out = new Map<string, CardSummary>();
+    for (const card of input.accounts.filter(isCreditCard)) {
+      const invoices = invoicesForCard(input, card, horizon);
+      out.set(card.id, { invoices, debtMinor: cardDebt(invoices) });
+    }
+    return out;
+  }, [input]);
+}
+
+/** Lançamentos do cartão e pagamentos feitos para ele, do mais novo ao mais antigo. */
+export function useCardTransactions(cardId: string | undefined) {
+  return useLiveQuery(
+    db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          isNull(transactions.deletedAt),
+          or(
+            eq(transactions.accountId, cardId ?? ''),
+            eq(transactions.transferAccountId, cardId ?? ''),
+          ),
+        ),
+      )
+      .orderBy(desc(transactions.occurredOn)),
+    [cardId],
   );
 }
 
@@ -240,6 +331,7 @@ export function useEntries(
 ): Entry[] {
   const rules = useActiveRules();
   const keys = useOccurrenceKeys();
+  const splits = useSplitsMap();
   const today = todayISO();
   const conds: SQL[] = [isNull(transactions.deletedAt), eq(transactions.type, type)];
   if (from) conds.push(gte(transactions.occurredOn, from));
@@ -257,6 +349,9 @@ export function useEntries(
         currency: transactions.currency,
         description: transactions.description,
         occurredOn: transactions.occurredOn,
+        installmentGroupId: transactions.installmentGroupId,
+        installmentIndex: transactions.installmentIndex,
+        installmentCount: transactions.installmentCount,
       })
       .from(transactions)
       .where(and(...conds)),
@@ -276,7 +371,9 @@ export function useEntries(
       currency: r.currency,
       description: r.description,
       occurredOn: r.occurredOn,
-      label: null,
+      label: r.installmentIndex ? `${r.installmentIndex}/${r.installmentCount}` : null,
+      splits: splits.get(r.id) ?? null,
+      installmentGroupId: r.installmentGroupId,
     }));
     const tomorrow = addDaysISO(today, 1);
     const vFrom = from && from > tomorrow ? from : tomorrow;
@@ -302,7 +399,7 @@ export function useEntries(
       label: v.label,
     }));
     return [...stored, ...virtual];
-  }, [data, rules, keys, today, from, to, type]);
+  }, [data, rules, keys, splits, today, from, to, type]);
 }
 
 /** Regras de recorrência não excluídas, com conta e categoria. */
@@ -371,5 +468,278 @@ export function useTransaction(id: string | undefined) {
       .from(transactions)
       .where(eq(transactions.id, id ?? '')),
     [id],
+  );
+}
+
+/** Patrimônios não excluídos (os arquivados só com `includeArchived`), com o valor atual. */
+export function useAssets(includeArchived = false) {
+  const { data: rows } = useLiveQuery(
+    db
+      .select()
+      .from(assets)
+      .where(
+        includeArchived
+          ? isNull(assets.deletedAt)
+          : and(isNull(assets.deletedAt), eq(assets.archived, false)),
+      )
+      .orderBy(assets.archived, assets.name),
+    [includeArchived],
+  );
+  const { data: vals } = useLiveQuery(
+    db.select().from(assetValuations).where(isNull(assetValuations.deletedAt)),
+  );
+  return useMemo(() => {
+    const byAsset = new Map<string, NonNullable<typeof vals>>();
+    for (const v of vals ?? []) byAsset.set(v.assetId, [...(byAsset.get(v.assetId) ?? []), v]);
+    return (rows ?? []).map((a) => {
+      const latest = sortValuations(
+        (byAsset.get(a.id) ?? []).map((v) => ({ ...v, createdAt: v.createdAt.getTime() })),
+      )[0];
+      return { ...a, valueMinor: latest?.valueMinor ?? null, valuedOn: latest?.valuedOn ?? null };
+    });
+  }, [rows, vals]);
+}
+
+export function useAsset(id: string | undefined) {
+  return useLiveQuery(
+    db
+      .select()
+      .from(assets)
+      .where(eq(assets.id, id ?? '')),
+    [id],
+  );
+}
+
+/** Avaliações de um patrimônio, da mais recente para a mais antiga. */
+export function useAssetValuations(id: string | undefined) {
+  const { data } = useLiveQuery(
+    db
+      .select()
+      .from(assetValuations)
+      .where(and(eq(assetValuations.assetId, id ?? ''), isNull(assetValuations.deletedAt))),
+    [id],
+  );
+  return useMemo(
+    () => sortValuations((data ?? []).map((v) => ({ ...v, createdAt: v.createdAt.getTime() }))),
+    [data],
+  );
+}
+
+/** Lançamentos ligados a um patrimônio, do mais novo ao mais antigo. */
+export function useAssetTransactions(id: string | undefined) {
+  return useLiveQuery(
+    db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.assetId, id ?? ''), isNull(transactions.deletedAt)))
+      .orderBy(desc(transactions.occurredOn)),
+    [id],
+  );
+}
+
+/** Descrição e patrimônio dos lançamentos ligados a algum patrimônio, para sugerir o vínculo. */
+export function useAssetHistory() {
+  const { data } = useLiveQuery(
+    db
+      .select({
+        description: transactions.description,
+        assetId: transactions.assetId,
+        occurredOn: transactions.occurredOn,
+      })
+      .from(transactions)
+      .where(and(isNotNull(transactions.assetId), isNull(transactions.deletedAt))),
+  );
+  return data ?? [];
+}
+
+/** Linhas de orçamento não excluídas. */
+export function useBudgets() {
+  const { data } = useLiveQuery(db.select().from(budgets).where(isNull(budgets.deletedAt)));
+  return data ?? [];
+}
+
+export function useBudget(id: string | undefined) {
+  return useLiveQuery(
+    db
+      .select()
+      .from(budgets)
+      .where(eq(budgets.id, id ?? '')),
+    [id],
+  );
+}
+
+/**
+ * Lançamentos que contam como gasto no orçamento: os gravados e, com previstos ligados, as
+ * ocorrências futuras das recorrências até `until`.
+ */
+export function useSpendRows(includeProjected: boolean, until: ISODate) {
+  const input = useProjectionInput();
+  return useMemo(() => {
+    if (!includeProjected) return input.ledger;
+    const virtual = virtualOccurrences(
+      input.rules,
+      addDaysISO(input.today, 1),
+      until,
+      input.existingOccurrenceKeys,
+    ).map((v) => ({ ...v, status: 'PROJECTED' as const, splits: null }));
+    return [...input.ledger, ...virtual];
+  }, [input, includeProjected, until]);
+}
+
+/** Metas não excluídas (as arquivadas só com `includeArchived`). */
+export function useGoals(includeArchived = false) {
+  const { data } = useLiveQuery(
+    db
+      .select()
+      .from(goals)
+      .where(
+        includeArchived
+          ? isNull(goals.deletedAt)
+          : and(isNull(goals.deletedAt), eq(goals.archived, false)),
+      )
+      .orderBy(goals.archived, goals.name),
+    [includeArchived],
+  );
+  return data ?? [];
+}
+
+export function useGoal(id: string | undefined) {
+  return useLiveQuery(
+    db
+      .select()
+      .from(goals)
+      .where(eq(goals.id, id ?? '')),
+    [id],
+  );
+}
+
+/** Movimentações não excluídas de todas as caixinhas. */
+export function useGoalMovements() {
+  const { data } = useLiveQuery(
+    db.select().from(goalMovements).where(isNull(goalMovements.deletedAt)),
+  );
+  return data ?? [];
+}
+
+/** Tudo o que a projeção com metas precisa: projeção comum, orçamentos e metas. */
+export function useSimulationInput(): SimulationInput {
+  const input = useProjectionInput();
+  const budgetRows = useBudgets();
+  const goalRows = useGoals();
+  return useMemo(
+    () => ({ ...input, budgets: budgetRows, goals: goalRows }),
+    [input, budgetRows, goalRows],
+  );
+}
+
+/** Patrimônios não excluídos (arquivados inclusos) com todas as avaliações, para o histórico. */
+export function useNetWorthAssets() {
+  const { data: rows } = useLiveQuery(db.select().from(assets).where(isNull(assets.deletedAt)));
+  const { data: vals } = useLiveQuery(
+    db.select().from(assetValuations).where(isNull(assetValuations.deletedAt)),
+  );
+  return useMemo(
+    () =>
+      (rows ?? []).map((a) => ({
+        kind: a.kind,
+        currency: a.currency,
+        valuations: (vals ?? [])
+          .filter((v) => v.assetId === a.id)
+          .map((v) => ({ ...v, createdAt: v.createdAt.getTime() })),
+      })),
+    [rows, vals],
+  );
+}
+
+/** Saídas confirmadas dos últimos 400 dias, para procurar assinaturas. */
+export function useSubscriptionCandidates() {
+  const since = addDaysISO(todayISO(), -400);
+  const { data } = useLiveQuery(
+    db
+      .select({
+        accountId: transactions.accountId,
+        categoryId: transactions.categoryId,
+        amountMinor: transactions.amountMinor,
+        currency: transactions.currency,
+        description: transactions.description,
+        occurredOn: transactions.occurredOn,
+        recurrenceId: transactions.recurrenceId,
+      })
+      .from(transactions)
+      .where(
+        and(
+          isNull(transactions.deletedAt),
+          eq(transactions.type, 'EXPENSE'),
+          eq(transactions.status, 'CONFIRMED'),
+          gte(transactions.occurredOn, since),
+        ),
+      ),
+    [since],
+  );
+  return data ?? [];
+}
+
+/** O que a revisão de uma importação precisa: ids já importados, histórico e previstos da conta. */
+export function useImportContext(accountId: string | null) {
+  const { data: rows } = useLiveQuery(
+    db
+      .select({
+        id: transactions.id,
+        accountId: transactions.accountId,
+        externalId: transactions.externalId,
+        description: transactions.description,
+        categoryId: transactions.categoryId,
+        assetId: transactions.assetId,
+        type: transactions.type,
+        status: transactions.status,
+        amountMinor: transactions.amountMinor,
+        occurredOn: transactions.occurredOn,
+      })
+      .from(transactions)
+      .where(isNull(transactions.deletedAt)),
+  );
+  return useMemo(() => {
+    const all = rows ?? [];
+    const mine = all.filter((r) => r.accountId === accountId);
+    return {
+      externalIds: new Set(mine.flatMap((r) => (r.externalId ? [r.externalId] : []))),
+      history: all,
+      projected: mine.filter((r) => r.status === 'PROJECTED'),
+    };
+  }, [rows, accountId]);
+}
+
+/** Lançamentos confirmados de um ano, com descrição, patrimônio e partes, para a retrospectiva. */
+export function useYearRows(year: string) {
+  const splits = useSplitsMap();
+  const { data } = useLiveQuery(
+    db
+      .select({
+        id: transactions.id,
+        accountId: transactions.accountId,
+        transferAccountId: transactions.transferAccountId,
+        type: transactions.type,
+        status: transactions.status,
+        amountMinor: transactions.amountMinor,
+        currency: transactions.currency,
+        occurredOn: transactions.occurredOn,
+        categoryId: transactions.categoryId,
+        description: transactions.description,
+        assetId: transactions.assetId,
+      })
+      .from(transactions)
+      .where(
+        and(
+          isNull(transactions.deletedAt),
+          eq(transactions.status, 'CONFIRMED'),
+          gte(transactions.occurredOn, `${year}-01-01`),
+          lte(transactions.occurredOn, `${year}-12-31`),
+        ),
+      ),
+    [year],
+  );
+  return useMemo(
+    () => (data ?? []).map((r) => ({ ...r, splits: splits.get(r.id) ?? null })),
+    [data, splits],
   );
 }

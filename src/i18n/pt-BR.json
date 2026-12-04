@@ -26,7 +26,12 @@
     "recurrences": "Recorrências",
     "reports": "Relatórios",
     "backup": "Backup e exportação",
-    "settings": "Configurações"
+    "settings": "Configurações",
+    "assets": "Patrimônios",
+    "goals": "Metas",
+    "projection": "Projeção",
+    "netWorth": "Patrimônio líquido",
+    "calendar": "Calendário"
   },
   "home": {
     "currentBalance": "Saldo atual · {{currency}}",
@@ -45,7 +50,11 @@
     "allTime": "Tudo",
     "projectedItem": "Lançamento previsto",
     "recurring": "recorrente",
-    "noAccounts": "Nenhuma conta ativa. Crie uma em Contas e cartões."
+    "noAccounts": "Nenhuma conta ativa. Crie uma em Contas e cartões.",
+    "invested": "Investido",
+    "cardDebt": "Cartões em aberto",
+    "invoiceOf": "Fatura {{card}}",
+    "negativeAlert": "{{account}} fica negativa em {{date}}: {{amount}}."
   },
   "list": {
     "emptyIncome": "Nenhuma entrada neste mês",
@@ -75,7 +84,8 @@
     "emptyFiltered": "Nada com esses filtros",
     "unknownAccount": "Conta excluída",
     "moreActions": "Mais ações: {{name}}",
-    "rowHint": "Toque para editar; toque longo para mais ações"
+    "rowHint": "Toque para editar; toque longo para mais ações",
+    "split": "Dividido: {{names}}"
   },
   "tx": {
     "newTitle": "Novo lançamento",
@@ -106,29 +116,41 @@
     "installmentsPreview": "{{count}}x de {{amount}}",
     "selectAccount": "Selecionar conta",
     "selectDestination": "Selecionar conta de destino",
-    "recurringNotice": "Faz parte de uma recorrência."
+    "recurringNotice": "Faz parte de uma recorrência.",
+    "split": "Dividir em categorias",
+    "splitUndo": "Desfazer divisão",
+    "splitTitle": "Divisão por categoria",
+    "splitPart": "Categoria {{n}}",
+    "splitRemove": "Remover categoria {{n}}",
+    "splitRemainder": "Fica com o restante",
+    "splitAdd": "Adicionar categoria",
+    "selectCategory": "Selecione a categoria",
+    "installmentsCardHint": "No cartão: cada parcela entra numa fatura, e o limite desconta a compra toda já hoje."
   },
   "scope": {
     "editTitle": "Aplicar a alteração a quais ocorrências?",
     "deleteTitle": "Excluir quais ocorrências?",
     "one": "Só esta",
-    "following": "Esta e as próximas"
+    "following": "Esta e as próximas",
+    "all": "A compra toda"
   },
   "account": {
     "newTitle": "Nova conta",
     "editTitle": "Editar conta",
     "name": "Nome",
-    "namePlaceholder": "Ex.: Carteira, Nubank, Itaú",
+    "namePlaceholder": "Ex.: Carteira, Nubank, Itaú, XP",
     "type": "Tipo",
     "types": {
       "WALLET": "Carteira",
       "BANK_CHECKING": "Conta",
-      "BANK_CREDIT": "Cartão"
+      "BANK_CREDIT": "Cartão",
+      "INVESTMENT": "Corretora"
     },
     "typeLabels": {
       "WALLET": "Carteira",
       "BANK_CHECKING": "Conta corrente",
-      "BANK_CREDIT": "Cartão de crédito"
+      "BANK_CREDIT": "Cartão de crédito",
+      "INVESTMENT": "Conta de corretora"
     },
     "currency": "Moeda",
     "openingBalance": "Saldo inicial",
@@ -146,7 +168,13 @@
     "archiveTitle": "Arquivar conta?",
     "archiveMessage": "Ela sai do saldo total e dos seletores. O histórico continua visível.",
     "empty": "Nenhuma conta ainda",
-    "emptyHint": "Toque no + para criar carteiras, contas bancárias e cartões."
+    "emptyHint": "Toque no + para criar carteiras, contas bancárias, cartões e corretoras.",
+    "investmentHint": "O saldo da corretora é o que você aportou menos o que resgatou. Ele fica fora do saldo disponível do Início.",
+    "paymentAccount": "Conta que paga a fatura",
+    "paymentAccountHint": "Sugestão ao pagar; dá para escolher outra na hora.",
+    "noPaymentAccount": "A primeira conta corrente",
+    "limitLeft": "limite livre {{amount}}",
+    "free": "livre {{amount}}"
   },
   "category": {
     "newTitle": "Nova categoria",
@@ -230,7 +258,12 @@
     "version": "Versão",
     "storage": "Armazenamento",
     "storageLocal": "Só neste aparelho (offline)",
-    "privacy": "Política de privacidade"
+    "privacy": "Política de privacidade",
+    "budget": "Metas de gasto",
+    "budgetProjected": "Contar previstos no orçamento",
+    "budgetProjectedHint": "Desligado, só o que já foi pago conta como gasto.",
+    "spendableBudget": "\"Pode gastar hoje\" desconta as metas de gasto",
+    "spendableBudgetHint": "Ligado, o valor por dia já reserva o que falta gastar das metas do mês."
   },
   "onboarding": {
     "title": "Bem-vindo ao Bufalo Finance",
@@ -261,9 +294,13 @@
     "byCategory": "Gastos por categoria",
     "evolution": "Entradas e saídas por mês",
     "projection": "Projeção de 12 meses",
-    "projectionHint": "Saldo previsto no fim de cada mês, com recorrências e contas previstas.",
+    "projectionHint": "Saldo disponível previsto no fim de cada mês, com recorrências e contas previstas. Corretoras ficam de fora.",
     "noData": "Sem dados neste período.",
-    "noCategory": "Sem categoria"
+    "noCategory": "Sem categoria",
+    "vsAverage": "Comparado com a média",
+    "aboveAverage": "{{percent}}% acima da média ({{amount}} até aqui)",
+    "belowAverage": "{{percent}}% abaixo da média ({{amount}} até aqui)",
+    "newThisMonth": "Sem gastos nos 3 meses anteriores"
   },
   "lock": {
     "title": "Bufalo Finance está bloqueado",
@@ -272,7 +309,9 @@
   },
   "reminders": {
     "title": "Vence hoje: {{name}}",
-    "body": "{{amount}} · toque para abrir"
+    "body": "{{amount}} · toque para abrir",
+    "negativeTitle": "{{account}} vai ficar negativa",
+    "negativeBody": "Saldo previsto em {{date}}: {{amount}}."
   },
   "errors": {
     "startup": "Erro ao iniciar o banco",
@@ -288,7 +327,14 @@
     "invalid_json": "O arquivo não é um JSON válido.",
     "invalid_backup": "O arquivo não é um backup do Bufalo Finance.",
     "invalid": "Confira os campos.",
-    "generic": "Algo deu errado. Tente de novo."
+    "generic": "Algo deu errado. Tente de novo.",
+    "split_min_parts": "Divida em pelo menos duas categorias.",
+    "split_category_required": "Escolha a categoria de cada parte.",
+    "split_amount_required": "Cada categoria precisa ficar com um valor maior que zero.",
+    "split_sum_mismatch": "As partes precisam somar o valor total.",
+    "card_days_required": "Informe os dias de fechamento e de vencimento.",
+    "category_required": "Escolha uma categoria.",
+    "withdraw_too_much": "Não dá para retirar mais do que está guardado."
   },
   "categories": {
     "salary": "Salário",
@@ -314,7 +360,8 @@
     "previousMonth": "Mês anterior",
     "nextMonth": "Próximo mês",
     "clearSearch": "Limpar busca",
-    "amount": "{{label}}: {{value}}"
+    "amount": "{{label}}: {{value}}",
+    "hideAmounts": "Esconder valores"
   },
   "actions": {
     "edit": "Editar",
@@ -324,5 +371,263 @@
     "duplicate": "Duplicar",
     "openRule": "Ver recorrência",
     "delete": "Excluir"
+  },
+  "card": {
+    "edit": "Editar cartão",
+    "availableLimit": "Limite disponível",
+    "limitOf": "de {{limit}}",
+    "openDebt": "Em aberto",
+    "currentInvoice": "Fatura atual"
+  },
+  "invoice": {
+    "title": "Fatura de {{month}}",
+    "previous": "Fatura anterior",
+    "next": "Próxima fatura",
+    "total": "Total da fatura",
+    "closesOn": "Fecha em",
+    "dueOn": "Vence em",
+    "paid": "Pago",
+    "remaining": "Falta pagar",
+    "pay": "Pagar fatura",
+    "payTitle": "Pagar fatura",
+    "payFrom": "Pagar com",
+    "payHint": "Fatura de {{month}} do {{card}}. Em aberto: {{amount}}.",
+    "partialHint": "Pagamento parcial: {{amount}} continuam na fatura.",
+    "paymentDescription": "Fatura {{card}} · {{month}}",
+    "items": "Lançamentos da fatura",
+    "empty": "Nenhum lançamento nesta fatura",
+    "payment": "Pagamento da fatura",
+    "partial": "Paga em parte",
+    "status": {
+      "open": "Aberta",
+      "closed": "Fechada",
+      "overdue": "Vencida",
+      "paid": "Paga"
+    }
+  },
+  "asset": {
+    "newTitle": "Novo patrimônio",
+    "editTitle": "Editar patrimônio",
+    "name": "Nome",
+    "namePlaceholder": "Ex.: Apartamento, Carro, Moto",
+    "kind": "Tipo",
+    "kinds": {
+      "PROPERTY": "Imóvel",
+      "VEHICLE": "Veículo",
+      "OTHER": "Outro"
+    },
+    "value": "Valor",
+    "valuedOn": "Data do valor",
+    "create": "Criar patrimônio",
+    "archive": "Vender ou dar baixa",
+    "unarchive": "Voltar a acompanhar",
+    "archived": "baixado",
+    "archiveTitle": "Vender ou dar baixa?",
+    "archiveMessage": "O bem sai do patrimônio e dos seletores. O histórico continua guardado.",
+    "empty": "Nenhum patrimônio ainda",
+    "emptyHint": "Toque no + para cadastrar casa, carro e outros bens.",
+    "updatedOn": "atualizado em {{date}}",
+    "updateValue": "Atualizar valor",
+    "lastValue": "Último valor: {{amount}} em {{date}}.",
+    "currentValue": "Valor atual",
+    "costs": "Custos",
+    "costMonth": "Neste mês",
+    "costYear": "Neste ano",
+    "noCosts": "Nenhum lançamento ligado neste ano.",
+    "linked": "Lançamentos ligados",
+    "history": "Histórico de valor",
+    "deleteValueTitle": "Excluir este valor?",
+    "deleteValueMessage": "O valor anterior volta a ser o atual, se este for o mais recente.",
+    "field": "Patrimônio",
+    "none": "Nenhum"
+  },
+  "budget": {
+    "empty": "Nenhuma meta de gasto neste mês",
+    "emptyHint": "Toque no + para definir quanto gastar por categoria.",
+    "total": "Total do mês",
+    "of": "de {{amount}}",
+    "left": "sobram {{amount}}",
+    "over": "passou {{amount}}",
+    "carry": "{{amount}} do mês anterior",
+    "byCategory": "Por categoria",
+    "countsDone": "Conta só o que já foi pago.",
+    "countsProjected": "Conta o que já foi pago e o que está previsto.",
+    "newTitle": "Nova meta de gasto",
+    "editTitle": "Editar meta de gasto",
+    "amount": "Limite do mês",
+    "scope": "Vale para",
+    "always": "Todo mês",
+    "onlyMonth": "Só {{month}}",
+    "onlyMonthHint": "Troca o limite só neste mês; nos outros vale o de todo mês.",
+    "rollover": "Levar a sobra para o mês seguinte",
+    "rolloverHint": "O que sobrar (ou passar) soma no limite do mês seguinte.",
+    "create": "Criar meta",
+    "delete": "Excluir meta",
+    "deleteTitle": "Excluir esta meta?",
+    "deleteMessage": "Os lançamentos continuam; só o limite some.",
+    "alertWarnTitle": "{{category}}: 80% da meta",
+    "alertOverTitle": "{{category}}: meta estourada",
+    "alertBody": "Gasto {{spent}} de {{available}} neste mês."
+  },
+  "goals": {
+    "spending": "Gastos",
+    "saving": "Guardar",
+    "empty": "Nenhuma meta de guardar ainda",
+    "emptyHint": "Toque no + para criar uma meta de investimento, uma caixinha ou a reserva de emergência.",
+    "kinds": {
+      "INVESTMENT": "Investimento",
+      "SAVING": "Caixinha",
+      "EMERGENCY": "Reserva"
+    },
+    "kindHints": {
+      "INVESTMENT": "Aporte mensal numa conta de corretora. O guardado é o saldo da corretora.",
+      "SAVING": "Separa parte do saldo de uma conta, sem mover dinheiro.",
+      "EMERGENCY": "Reserva para imprevistos, numa corretora ou como caixinha numa conta."
+    },
+    "saved": "Guardado",
+    "thisMonth": "Aporte do mês",
+    "ofPlanned": "de {{amount}} planejado",
+    "target": "Alvo",
+    "reachIn": "chega lá em {{month}}",
+    "covers": "Cobre {{months}} meses dos seus gastos (média de {{average}} por mês).",
+    "withdraw": "Retirar",
+    "put": "Guardar",
+    "contribute": "Aportar",
+    "newTitle": "Nova meta",
+    "editTitle": "Editar meta",
+    "name": "Nome",
+    "namePlaceholder": "Ex.: Aposentadoria, Viagem, Reserva",
+    "kind": "Tipo",
+    "account": "Onde fica o dinheiro",
+    "boxAccount": "Conta da caixinha",
+    "source": "Aporte sai de",
+    "sourceHint": "Conta de onde sai o aporte mensal.",
+    "monthly": "Aporte mensal planejado",
+    "emergencyMonths": "Meses de gasto a cobrir",
+    "emergencyHint": "Você gasta em média {{average}} por mês: {{months}} meses dão {{amount}}.",
+    "emergencyNoData": "Ainda não há saídas suficientes para sugerir um alvo.",
+    "useSuggestion": "Usar como alvo",
+    "hasDate": "Tem prazo",
+    "targetDate": "Prazo",
+    "suggestMonthly": "Aporte sugerido: {{amount}} por mês",
+    "create": "Criar meta",
+    "archive": "Arquivar meta",
+    "archiveTitle": "Arquivar esta meta?",
+    "archiveMessage": "Ela sai da lista. O dinheiro e os lançamentos continuam onde estão.",
+    "boxBalance": "{{name}}: {{amount}} guardados."
+  },
+  "projection": {
+    "available": "Disponível",
+    "invested": "Investido",
+    "investedAndAssets": "Investido + patrimônios",
+    "availableAt": "Disponível em {{month}}",
+    "investedAt": "Investido em {{month}}",
+    "assets": "Patrimônios (último valor)",
+    "diff": "Com os ajustes: {{available}} disponível e {{invested}} investido em {{month}}.",
+    "withAssets": "Somar patrimônios ao investido",
+    "spendingGoals": "Metas de gasto",
+    "contributions": "Aportes mensais",
+    "onlyThisMonth": "só neste mês",
+    "noGoals": "Crie metas de gasto e de investimento em Metas para ajustar a projeção aqui.",
+    "howItWorks": "Cada categoria com meta conta o maior entre a meta e o que já está lançado. Mexa nos valores para ver o efeito; nada é gravado até Aplicar.",
+    "apply": "Aplicar nas metas",
+    "discard": "Descartar ajustes",
+    "was": "era {{amount}}",
+    "decrease": "Diminuir {{name}}",
+    "increase": "Aumentar {{name}}",
+    "resetHint": "Toque para voltar ao valor original"
+  },
+  "spendable": {
+    "title": "Pode gastar hoje",
+    "perDay": "{{amount}} por dia",
+    "end": "Disponível previsto no fim do mês",
+    "endWithBudget": "Disponível previsto no fim do mês, já com as metas de gasto",
+    "reserved": "Separado em caixinhas",
+    "days_one": "Falta {{count}} dia, contando hoje",
+    "days_other": "Faltam {{count}} dias, contando hoje"
+  },
+  "netWorth": {
+    "total": "Patrimônio líquido",
+    "sinceLastMonth": "{{amount}} desde o fim do mês passado",
+    "breakdown": "Do que é feito",
+    "groups": {
+      "cash": "Dinheiro",
+      "invested": "Investido",
+      "PROPERTY": "Imóveis",
+      "VEHICLE": "Veículos",
+      "OTHER": "Outros bens",
+      "debt": "Dívida do cartão (com parcelas futuras)"
+    },
+    "history": "Últimos 12 meses",
+    "historyHint": "Fim de cada mês: contas pelos lançamentos e bens pelo valor informado até a data."
+  },
+  "calendar": {
+    "spent": "{{amount}} em saídas",
+    "markers": {
+      "due": "Vencimento",
+      "invoice": "Fatura",
+      "contribution": "Aporte"
+    },
+    "states": {
+      "done": "realizado",
+      "planned": "previsto",
+      "overdue": "atrasado"
+    },
+    "invoice": "Fatura {{card}}",
+    "invoiceDetail": "total {{amount}}",
+    "contribution": "Aporte em {{account}}",
+    "monthTotal": "Saídas no mês: {{amount}}. A cor do dia acompanha o total gasto.",
+    "empty": "Nada neste dia."
+  },
+  "subscriptions": {
+    "yearly": "Recorrências de saída custam por ano",
+    "yearlyHint": "Soma de um ano das recorrências de saída ativas.",
+    "found": "Parecem assinaturas",
+    "seen": "{{count}} cobranças, {{frequency}}; última em {{date}}",
+    "freq": {
+      "MONTHLY": "mensal",
+      "YEARLY": "anual"
+    },
+    "perYear": "{{amount}} por ano",
+    "create": "Criar recorrência"
+  },
+  "ofx": {
+    "title": "Importar extrato OFX",
+    "hint": "Traga os lançamentos do extrato do banco ou da fatura do cartão (arquivo .ofx). Importar o mesmo arquivo de novo não duplica.",
+    "intro": "Baixe o extrato em OFX no app ou site do banco e escolha o arquivo aqui. Você revisa tudo antes de gravar.",
+    "pick": "Escolher arquivo",
+    "pickOther": "Escolher outro arquivo",
+    "invalid": "Esse arquivo não parece um extrato OFX válido.",
+    "summary": "{{count}} lançamentos no arquivo (conta {{account}}).",
+    "account": "Importar na conta",
+    "card": "Importar no cartão",
+    "noAccount": "Nenhuma conta compatível com a moeda e o tipo do arquivo.",
+    "invoice": "Fatura",
+    "invoiceHint": "Todos os lançamentos do arquivo entram nesta fatura.",
+    "review": "{{count}} para importar; {{duplicates}} já importados.",
+    "duplicate": "já importado",
+    "confirmsProjected": "confirma o previsto",
+    "import_one": "Importar {{count}} lançamento",
+    "import_other": "Importar {{count}} lançamentos",
+    "done": "Importação concluída: {{created}} novos, {{confirmed}} previstos confirmados."
+  },
+  "review": {
+    "open": "Retrospectiva do ano",
+    "title": "Retrospectiva {{year}}",
+    "total": "Em {{year}} saíram",
+    "totalDetail": "Entraram {{income}}; saldo do ano {{balance}}.",
+    "topCategory": "Categoria campeã",
+    "topCategoryDetail": "{{amount}}, {{percent}}% de tudo o que saiu.",
+    "biggest": "Maior gasto",
+    "cheapest": "Mês mais econômico",
+    "cheapestDetail": "Saíram {{amount}}; a média do ano foi {{average}} por mês.",
+    "invested": "Investido no ano",
+    "investedDetail": "Em média {{amount}} por mês.",
+    "investedNone": "Nenhuma transferência para corretora neste ano.",
+    "assets": "Quanto custou cada patrimônio",
+    "assetsNone": "Nenhum lançamento ligado a patrimônio neste ano.",
+    "nothing": "Sem saídas neste ano.",
+    "next": "Próximo",
+    "back": "Voltar"
   }
 }

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { ASSET_KINDS } from './assets';
+import { ACCOUNT_TYPES } from './balance';
 import { CURRENCY_CODES } from './currency';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'invalid_date');
@@ -30,16 +32,30 @@ export const transactionSchema = z
     path: ['transferAccountId'],
   });
 
-export const accountSchema = z.object({
+export const accountSchema = z
+  .object({
+    name: z.string().trim().min(1, 'name_required').max(60),
+    type: z.enum(ACCOUNT_TYPES),
+    currency,
+    color: z.string().nullable().optional(),
+    icon: z.string().nullable().optional(),
+    openingBalanceMinor: z.number().int(),
+    creditLimitMinor: z.number().int().nonnegative().nullable().optional(),
+    closingDay: day.nullable().optional(),
+    dueDay: day.nullable().optional(),
+    paymentAccountId: z.string().nullable().optional(),
+  })
+  .refine((a) => a.type !== 'BANK_CREDIT' || (!!a.closingDay && !!a.dueDay), {
+    message: 'card_days_required',
+    path: ['closingDay'],
+  });
+
+export const assetSchema = z.object({
   name: z.string().trim().min(1, 'name_required').max(60),
-  type: z.enum(['WALLET', 'BANK_CHECKING', 'BANK_CREDIT']),
+  kind: z.enum(ASSET_KINDS),
   currency,
   color: z.string().nullable().optional(),
   icon: z.string().nullable().optional(),
-  openingBalanceMinor: z.number().int(),
-  creditLimitMinor: z.number().int().nonnegative().nullable().optional(),
-  closingDay: day.nullable().optional(),
-  dueDay: day.nullable().optional(),
 });
 
 export const categorySchema = z.object({

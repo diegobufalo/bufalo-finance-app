@@ -26,7 +26,12 @@
     "recurrences": "Recurring",
     "reports": "Reports",
     "backup": "Backup and export",
-    "settings": "Settings"
+    "settings": "Settings",
+    "assets": "Assets",
+    "goals": "Goals",
+    "projection": "Projection",
+    "netWorth": "Net worth",
+    "calendar": "Calendar"
   },
   "home": {
     "currentBalance": "Current balance · {{currency}}",
@@ -45,7 +50,11 @@
     "allTime": "All time",
     "projectedItem": "Scheduled item",
     "recurring": "recurring",
-    "noAccounts": "No active accounts. Create one in Accounts and cards."
+    "noAccounts": "No active accounts. Create one in Accounts and cards.",
+    "invested": "Invested",
+    "cardDebt": "Card balances due",
+    "invoiceOf": "{{card}} statement",
+    "negativeAlert": "{{account}} goes negative on {{date}}: {{amount}}."
   },
   "list": {
     "emptyIncome": "No income this month",
@@ -75,7 +84,8 @@
     "emptyFiltered": "Nothing matches these filters",
     "unknownAccount": "Deleted account",
     "moreActions": "More actions: {{name}}",
-    "rowHint": "Tap to edit; long press for more actions"
+    "rowHint": "Tap to edit; long press for more actions",
+    "split": "Split: {{names}}"
   },
   "tx": {
     "newTitle": "New entry",
@@ -106,29 +116,41 @@
     "installmentsPreview": "{{count}} × {{amount}}",
     "selectAccount": "Select account",
     "selectDestination": "Select destination account",
-    "recurringNotice": "Part of a recurring rule."
+    "recurringNotice": "Part of a recurring rule.",
+    "split": "Split into categories",
+    "splitUndo": "Undo split",
+    "splitTitle": "Split by category",
+    "splitPart": "Category {{n}}",
+    "splitRemove": "Remove category {{n}}",
+    "splitRemainder": "Takes the remainder",
+    "splitAdd": "Add category",
+    "selectCategory": "Select a category",
+    "installmentsCardHint": "On a card: each installment goes on its own statement, and the limit drops by the whole purchase today."
   },
   "scope": {
     "editTitle": "Apply the change to which occurrences?",
     "deleteTitle": "Delete which occurrences?",
     "one": "This one only",
-    "following": "This and following"
+    "following": "This and following",
+    "all": "The whole purchase"
   },
   "account": {
     "newTitle": "New account",
     "editTitle": "Edit account",
     "name": "Name",
-    "namePlaceholder": "E.g. Wallet, Chase, Amex",
+    "namePlaceholder": "E.g. Wallet, Chase, Fidelity",
     "type": "Type",
     "types": {
       "WALLET": "Wallet",
       "BANK_CHECKING": "Bank",
-      "BANK_CREDIT": "Card"
+      "BANK_CREDIT": "Card",
+      "INVESTMENT": "Brokerage"
     },
     "typeLabels": {
       "WALLET": "Wallet",
       "BANK_CHECKING": "Checking account",
-      "BANK_CREDIT": "Credit card"
+      "BANK_CREDIT": "Credit card",
+      "INVESTMENT": "Brokerage account"
     },
     "currency": "Currency",
     "openingBalance": "Opening balance",
@@ -146,7 +168,13 @@
     "archiveTitle": "Archive account?",
     "archiveMessage": "It leaves the totals and pickers. Its history stays visible.",
     "empty": "No accounts yet",
-    "emptyHint": "Tap + to add wallets, bank accounts and cards."
+    "emptyHint": "Tap + to add wallets, bank accounts, cards and brokerage accounts.",
+    "investmentHint": "The brokerage balance is what you put in minus what you took out. It stays out of the available balance on Home.",
+    "paymentAccount": "Account that pays the statement",
+    "paymentAccountHint": "Suggested when paying; you can pick another one then.",
+    "noPaymentAccount": "The first checking account",
+    "limitLeft": "{{amount}} limit left",
+    "free": "{{amount}} free"
   },
   "category": {
     "newTitle": "New category",
@@ -230,7 +258,12 @@
     "version": "Version",
     "storage": "Storage",
     "storageLocal": "This device only (offline)",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "budget": "Spending goals",
+    "budgetProjected": "Count scheduled entries in budgets",
+    "budgetProjectedHint": "When off, only what has been paid counts as spending.",
+    "spendableBudget": "\"You can spend today\" subtracts spending goals",
+    "spendableBudgetHint": "When on, the daily amount keeps aside what is left of this month's goals."
   },
   "onboarding": {
     "title": "Welcome to Bufalo Finance",
@@ -261,9 +294,13 @@
     "byCategory": "Spending by category",
     "evolution": "Income and expenses by month",
     "projection": "12-month projection",
-    "projectionHint": "Projected balance at the end of each month, including recurring rules and scheduled bills.",
+    "projectionHint": "Projected available balance at the end of each month, including recurring rules and scheduled bills. Brokerage accounts are left out.",
     "noData": "No data for this period.",
-    "noCategory": "No category"
+    "noCategory": "No category",
+    "vsAverage": "Compared with your average",
+    "aboveAverage": "{{percent}}% above average ({{amount}} so far)",
+    "belowAverage": "{{percent}}% below average ({{amount}} so far)",
+    "newThisMonth": "No spending in the previous 3 months"
   },
   "lock": {
     "title": "Bufalo Finance is locked",
@@ -272,7 +309,9 @@
   },
   "reminders": {
     "title": "Due today: {{name}}",
-    "body": "{{amount}} · tap to open"
+    "body": "{{amount}} · tap to open",
+    "negativeTitle": "{{account}} will go negative",
+    "negativeBody": "Projected balance on {{date}}: {{amount}}."
   },
   "errors": {
     "startup": "Could not start the database",
@@ -288,7 +327,14 @@
     "invalid_json": "The file is not valid JSON.",
     "invalid_backup": "The file is not a Bufalo Finance backup.",
     "invalid": "Check the fields.",
-    "generic": "Something went wrong. Please try again."
+    "generic": "Something went wrong. Please try again.",
+    "split_min_parts": "Split into at least two categories.",
+    "split_category_required": "Choose a category for each part.",
+    "split_amount_required": "Each category needs an amount above zero.",
+    "split_sum_mismatch": "The parts must add up to the total.",
+    "card_days_required": "Enter the closing and due days.",
+    "category_required": "Choose a category.",
+    "withdraw_too_much": "You can't take out more than is saved."
   },
   "categories": {
     "salary": "Salary",
@@ -314,7 +360,8 @@
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "clearSearch": "Clear search",
-    "amount": "{{label}}: {{value}}"
+    "amount": "{{label}}: {{value}}",
+    "hideAmounts": "Hide amounts"
   },
   "actions": {
     "edit": "Edit",
@@ -324,5 +371,263 @@
     "duplicate": "Duplicate",
     "openRule": "Open recurring item",
     "delete": "Delete"
+  },
+  "card": {
+    "edit": "Edit card",
+    "availableLimit": "Available limit",
+    "limitOf": "of {{limit}}",
+    "openDebt": "Outstanding",
+    "currentInvoice": "Current statement"
+  },
+  "invoice": {
+    "title": "{{month}} statement",
+    "previous": "Previous statement",
+    "next": "Next statement",
+    "total": "Statement total",
+    "closesOn": "Closes on",
+    "dueOn": "Due on",
+    "paid": "Paid",
+    "remaining": "Left to pay",
+    "pay": "Pay statement",
+    "payTitle": "Pay statement",
+    "payFrom": "Pay from",
+    "payHint": "{{card}} statement for {{month}}. Outstanding: {{amount}}.",
+    "partialHint": "Partial payment: {{amount}} stays on the statement.",
+    "paymentDescription": "{{card}} statement · {{month}}",
+    "items": "Statement items",
+    "empty": "Nothing on this statement",
+    "payment": "Statement payment",
+    "partial": "Partly paid",
+    "status": {
+      "open": "Open",
+      "closed": "Closed",
+      "overdue": "Overdue",
+      "paid": "Paid"
+    }
+  },
+  "asset": {
+    "newTitle": "New asset",
+    "editTitle": "Edit asset",
+    "name": "Name",
+    "namePlaceholder": "E.g. Apartment, Car, Motorcycle",
+    "kind": "Type",
+    "kinds": {
+      "PROPERTY": "Property",
+      "VEHICLE": "Vehicle",
+      "OTHER": "Other"
+    },
+    "value": "Value",
+    "valuedOn": "Value date",
+    "create": "Create asset",
+    "archive": "Sell or write off",
+    "unarchive": "Track again",
+    "archived": "written off",
+    "archiveTitle": "Sell or write off?",
+    "archiveMessage": "It leaves your net worth and the pickers. Its history stays.",
+    "empty": "No assets yet",
+    "emptyHint": "Tap + to add your home, car and other belongings.",
+    "updatedOn": "updated on {{date}}",
+    "updateValue": "Update value",
+    "lastValue": "Last value: {{amount}} on {{date}}.",
+    "currentValue": "Current value",
+    "costs": "Costs",
+    "costMonth": "This month",
+    "costYear": "This year",
+    "noCosts": "Nothing linked this year.",
+    "linked": "Linked entries",
+    "history": "Value history",
+    "deleteValueTitle": "Delete this value?",
+    "deleteValueMessage": "If it is the latest one, the previous value becomes current again.",
+    "field": "Asset",
+    "none": "None"
+  },
+  "budget": {
+    "empty": "No spending goals this month",
+    "emptyHint": "Tap + to set how much to spend per category.",
+    "total": "Month total",
+    "of": "of {{amount}}",
+    "left": "{{amount}} left",
+    "over": "{{amount}} over",
+    "carry": "{{amount}} from last month",
+    "byCategory": "By category",
+    "countsDone": "Counts only what has been paid.",
+    "countsProjected": "Counts what has been paid and what is scheduled.",
+    "newTitle": "New spending goal",
+    "editTitle": "Edit spending goal",
+    "amount": "Monthly limit",
+    "scope": "Applies to",
+    "always": "Every month",
+    "onlyMonth": "Only {{month}}",
+    "onlyMonthHint": "Changes the limit for this month only; other months keep the regular one.",
+    "rollover": "Carry leftovers to next month",
+    "rolloverHint": "What is left (or overspent) adds to next month's limit.",
+    "create": "Create goal",
+    "delete": "Delete goal",
+    "deleteTitle": "Delete this goal?",
+    "deleteMessage": "Your entries stay; only the limit goes away.",
+    "alertWarnTitle": "{{category}}: 80% of goal",
+    "alertOverTitle": "{{category}}: goal exceeded",
+    "alertBody": "Spent {{spent}} of {{available}} this month."
+  },
+  "goals": {
+    "spending": "Spending",
+    "saving": "Saving",
+    "empty": "No saving goals yet",
+    "emptyHint": "Tap + to create an investment goal, a savings box or an emergency fund.",
+    "kinds": {
+      "INVESTMENT": "Investment",
+      "SAVING": "Savings box",
+      "EMERGENCY": "Emergency"
+    },
+    "kindHints": {
+      "INVESTMENT": "Monthly contribution to a brokerage account. Saved is the brokerage balance.",
+      "SAVING": "Sets aside part of an account balance without moving money.",
+      "EMERGENCY": "A rainy-day fund, at a brokerage or as a savings box in an account."
+    },
+    "saved": "Saved",
+    "thisMonth": "This month's contribution",
+    "ofPlanned": "of {{amount}} planned",
+    "target": "Target",
+    "reachIn": "reached in {{month}}",
+    "covers": "Covers {{months}} months of your spending (average {{average}} a month).",
+    "withdraw": "Take out",
+    "put": "Put in",
+    "contribute": "Contribute",
+    "newTitle": "New goal",
+    "editTitle": "Edit goal",
+    "name": "Name",
+    "namePlaceholder": "E.g. Retirement, Trip, Emergency fund",
+    "kind": "Type",
+    "account": "Where the money is",
+    "boxAccount": "Account holding the box",
+    "source": "Contribution comes from",
+    "sourceHint": "Account the monthly contribution leaves from.",
+    "monthly": "Planned monthly contribution",
+    "emergencyMonths": "Months of spending to cover",
+    "emergencyHint": "You spend {{average}} a month on average: {{months}} months make {{amount}}.",
+    "emergencyNoData": "Not enough spending yet to suggest a target.",
+    "useSuggestion": "Use as target",
+    "hasDate": "Has a deadline",
+    "targetDate": "Deadline",
+    "suggestMonthly": "Suggested: {{amount}} a month",
+    "create": "Create goal",
+    "archive": "Archive goal",
+    "archiveTitle": "Archive this goal?",
+    "archiveMessage": "It leaves the list. The money and entries stay where they are.",
+    "boxBalance": "{{name}}: {{amount}} saved."
+  },
+  "projection": {
+    "available": "Available",
+    "invested": "Invested",
+    "investedAndAssets": "Invested + assets",
+    "availableAt": "Available in {{month}}",
+    "investedAt": "Invested in {{month}}",
+    "assets": "Assets (latest value)",
+    "diff": "With your changes: {{available}} available and {{invested}} invested in {{month}}.",
+    "withAssets": "Add assets to invested",
+    "spendingGoals": "Spending goals",
+    "contributions": "Monthly contributions",
+    "onlyThisMonth": "this month only",
+    "noGoals": "Create spending and investment goals in Goals to adjust the projection here.",
+    "howItWorks": "Each category with a goal counts the larger of the goal and what is already entered. Change the values to see the effect; nothing is saved until Apply.",
+    "apply": "Apply to goals",
+    "discard": "Discard changes",
+    "was": "was {{amount}}",
+    "decrease": "Decrease {{name}}",
+    "increase": "Increase {{name}}",
+    "resetHint": "Tap to go back to the original value"
+  },
+  "spendable": {
+    "title": "You can spend today",
+    "perDay": "{{amount}} a day",
+    "end": "Projected available at month end",
+    "endWithBudget": "Projected available at month end, after spending goals",
+    "reserved": "Set aside in savings boxes",
+    "days_one": "{{count}} day left, counting today",
+    "days_other": "{{count}} days left, counting today"
+  },
+  "netWorth": {
+    "total": "Net worth",
+    "sinceLastMonth": "{{amount}} since the end of last month",
+    "breakdown": "What it is made of",
+    "groups": {
+      "cash": "Cash",
+      "invested": "Invested",
+      "PROPERTY": "Property",
+      "VEHICLE": "Vehicles",
+      "OTHER": "Other assets",
+      "debt": "Card debt (with future installments)"
+    },
+    "history": "Last 12 months",
+    "historyHint": "End of each month: accounts from entries and assets at the value entered by that date."
+  },
+  "calendar": {
+    "spent": "{{amount}} spent",
+    "markers": {
+      "due": "Due",
+      "invoice": "Card bill",
+      "contribution": "Contribution"
+    },
+    "states": {
+      "done": "done",
+      "planned": "planned",
+      "overdue": "overdue"
+    },
+    "invoice": "{{card}} bill",
+    "invoiceDetail": "total {{amount}}",
+    "contribution": "Contribution to {{account}}",
+    "monthTotal": "Spent this month: {{amount}}. Each day's color follows its total.",
+    "empty": "Nothing on this day."
+  },
+  "subscriptions": {
+    "yearly": "Recurring expenses cost per year",
+    "yearlyHint": "One year of your active recurring expenses.",
+    "found": "Look like subscriptions",
+    "seen": "{{count}} charges, {{frequency}}; last on {{date}}",
+    "freq": {
+      "MONTHLY": "monthly",
+      "YEARLY": "yearly"
+    },
+    "perYear": "{{amount}} a year",
+    "create": "Create recurrence"
+  },
+  "ofx": {
+    "title": "Import OFX statement",
+    "hint": "Bring in entries from a bank statement or card bill (.ofx file). Importing the same file again creates no duplicates.",
+    "intro": "Download the statement as OFX from your bank's app or website and pick the file here. You review everything before saving.",
+    "pick": "Choose file",
+    "pickOther": "Choose another file",
+    "invalid": "This file doesn't look like a valid OFX statement.",
+    "summary": "{{count}} entries in the file (account {{account}}).",
+    "account": "Import into account",
+    "card": "Import into card",
+    "noAccount": "No account matches the file's currency and type.",
+    "invoice": "Bill",
+    "invoiceHint": "Every entry in the file goes on this bill.",
+    "review": "{{count}} to import; {{duplicates}} already imported.",
+    "duplicate": "already imported",
+    "confirmsProjected": "confirms the planned entry",
+    "import_one": "Import {{count}} entry",
+    "import_other": "Import {{count}} entries",
+    "done": "Import done: {{created}} new, {{confirmed}} planned entries confirmed."
+  },
+  "review": {
+    "open": "Year in review",
+    "title": "{{year}} in review",
+    "total": "In {{year}} you spent",
+    "totalDetail": "You received {{income}}; the year's balance is {{balance}}.",
+    "topCategory": "Top category",
+    "topCategoryDetail": "{{amount}}, {{percent}}% of all spending.",
+    "biggest": "Biggest expense",
+    "cheapest": "Thriftiest month",
+    "cheapestDetail": "You spent {{amount}}; the year's average was {{average}} a month.",
+    "invested": "Invested this year",
+    "investedDetail": "{{amount}} a month on average.",
+    "investedNone": "No transfers to a brokerage this year.",
+    "assets": "What each asset cost",
+    "assetsNone": "No entries linked to assets this year.",
+    "nothing": "No spending this year.",
+    "next": "Next",
+    "back": "Back"
   }
 }

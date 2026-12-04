@@ -7,15 +7,16 @@ import { ActivityIndicator, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DialogHost } from '@/components/DialogHost';
 import { LockGate } from '@/components/LockGate';
+import { BudgetAlerts } from '@/components/BudgetAlerts';
 import { ReminderSync } from '@/components/ReminderSync';
 import { ThemeProvider, type ThemeSetting, useAppTheme } from '@/components/ThemeProvider';
 import { Icon, Screen, Txt } from '@/components/ui';
 import { db, openDatabase } from '@/db/client';
 import migrations from '@/db/migrations/migrations';
-import { ensureSettings } from '@/db/mutations';
+import { ensureSettings, startInvoiceTracking } from '@/db/mutations';
 import { useSettings } from '@/db/queries';
 import { materializeRecurrences } from '@/db/recurrence';
-import i18n, { resolveLanguage } from '@/i18n';
+import i18n, { resolveLanguage, setAmountsHidden } from '@/i18n';
 import { captureError, initSentry, wrapRoot } from '@/lib/sentry';
 
 initSentry();
@@ -50,6 +51,7 @@ function Boot() {
     ensureSettings()
       .then((s) => {
         i18n.changeLanguage(resolveLanguage(s.locale));
+        startInvoiceTracking();
         materializeRecurrences();
         setReady(true);
       })
@@ -78,10 +80,13 @@ function Boot() {
 function App() {
   const settings = useSettings();
   const locale = settings?.locale;
+  const hideAmounts = settings?.hideAmounts ?? false;
 
   useEffect(() => {
     if (locale) i18n.changeLanguage(resolveLanguage(locale));
   }, [locale]);
+
+  useEffect(() => setAmountsHidden(hideAmounts), [hideAmounts]);
 
   if (!settings) return <Loading />;
   return (
@@ -90,6 +95,7 @@ function App() {
         <Navigation onboardingDone={settings.onboardingDone} />
       </LockGate>
       <ReminderSync enabled={settings.remindersEnabled} />
+      <BudgetAlerts enabled={settings.remindersEnabled} />
       <DialogHost />
     </ThemeProvider>
   );
@@ -126,6 +132,46 @@ function Navigation({ onboardingDone }: { onboardingDone: boolean }) {
           <Stack.Screen
             name="transaction/occurrence"
             options={{ presentation: 'modal', title: t('tx.editTitle') }}
+          />
+          <Stack.Screen name="card/[id]" options={{ title: '' }} />
+          <Stack.Screen name="asset/[id]" options={{ title: '' }} />
+          <Stack.Screen name="review" options={{ presentation: 'modal', title: '' }} />
+          <Stack.Screen
+            name="import/ofx"
+            options={{ presentation: 'modal', title: t('ofx.title') }}
+          />
+          <Stack.Screen
+            name="goal/new"
+            options={{ presentation: 'modal', title: t('goals.newTitle') }}
+          />
+          <Stack.Screen
+            name="goal/edit"
+            options={{ presentation: 'modal', title: t('goals.editTitle') }}
+          />
+          <Stack.Screen name="goal/move" options={{ presentation: 'modal', title: '' }} />
+          <Stack.Screen
+            name="budget/new"
+            options={{ presentation: 'modal', title: t('budget.newTitle') }}
+          />
+          <Stack.Screen
+            name="budget/edit"
+            options={{ presentation: 'modal', title: t('budget.editTitle') }}
+          />
+          <Stack.Screen
+            name="asset/new"
+            options={{ presentation: 'modal', title: t('asset.newTitle') }}
+          />
+          <Stack.Screen
+            name="asset/edit"
+            options={{ presentation: 'modal', title: t('asset.editTitle') }}
+          />
+          <Stack.Screen
+            name="asset/valuation"
+            options={{ presentation: 'modal', title: t('asset.updateValue') }}
+          />
+          <Stack.Screen
+            name="invoice/pay"
+            options={{ presentation: 'modal', title: t('invoice.payTitle') }}
           />
           <Stack.Screen
             name="account/new"

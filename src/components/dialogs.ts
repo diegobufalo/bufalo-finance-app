@@ -60,22 +60,31 @@ export async function confirmDestructive(
   return v === 'ok';
 }
 
-/** Pergunta se a alteração vale para "só esta" ocorrência ou "esta e as próximas". */
-export async function chooseScope(kind: 'edit' | 'delete'): Promise<'one' | 'following' | null> {
+/**
+ * Pergunta se a alteração vale para "só esta" ocorrência ou "esta e as próximas". Com
+ * `withAll` (parcelas de uma compra), oferece também "a compra toda".
+ */
+export async function chooseScope(kind: 'edit' | 'delete'): Promise<'one' | 'following' | null>;
+export async function chooseScope(
+  kind: 'edit' | 'delete',
+  withAll: true,
+): Promise<'one' | 'following' | 'all' | null>;
+export async function chooseScope(
+  kind: 'edit' | 'delete',
+  withAll = false,
+): Promise<'one' | 'following' | 'all' | null> {
+  const style = kind === 'delete' ? 'destructive' : 'default';
   const v = await ask(
     i18n.t(kind === 'edit' ? 'scope.editTitle' : 'scope.deleteTitle'),
     undefined,
     [
       { label: i18n.t('scope.one'), value: 'one' },
-      {
-        label: i18n.t('scope.following'),
-        value: 'following',
-        style: kind === 'delete' ? 'destructive' : 'default',
-      },
+      { label: i18n.t('scope.following'), value: 'following', style },
+      ...(withAll ? [{ label: i18n.t('scope.all'), value: 'all', style } as const] : []),
       { label: i18n.t('common.cancel'), value: 'cancel', style: 'cancel' },
     ],
   );
-  return v === 'one' || v === 'following' ? v : null;
+  return v === 'one' || v === 'following' || (withAll && v === 'all') ? v : null;
 }
 
 export function showMessage(title: string, message?: string) {

@@ -133,3 +133,94 @@ export function IncomeExpenseBars({
     </Columns>
   );
 }
+
+const Tick = styled.View<{ $bottom: number; $color: string }>`
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 2px;
+  bottom: ${(p) => p.$bottom}px;
+  background-color: ${(p) => p.$color};
+`;
+
+const BarSlot = styled.View`
+  width: 10px;
+  height: 110px;
+  justify-content: flex-end;
+`;
+
+export type ProjectionPoint = {
+  label: string;
+  available: number;
+  invested: number;
+  /** Valores sem a simulação, marcados com um traço sobre a barra. */
+  baseAvailable?: number;
+  baseInvested?: number;
+};
+
+/**
+ * Colunas por mês: dinheiro disponível e investido. Com valores de base, um traço mostra onde
+ * a coluna estaria sem a simulação. Valores negativos aparecem como coluna vazia.
+ */
+export function ProjectionBars({
+  data,
+  describe,
+}: {
+  data: ProjectionPoint[];
+  describe: (d: ProjectionPoint) => string;
+}) {
+  const theme = useAppTheme();
+  const max = Math.max(
+    1,
+    ...data.flatMap((d) => [d.available, d.invested, d.baseAvailable ?? 0, d.baseInvested ?? 0]),
+  );
+  const h = (v: number) => (Math.max(0, v) / max) * 110;
+  const bar = (v: number, base: number | undefined, color: string) => (
+    <BarSlot>
+      <Bar $h={h(v)} $color={color} />
+      {base !== undefined && base !== v ? (
+        <Tick $bottom={h(base)} $color={theme.colors.text} />
+      ) : null}
+    </BarSlot>
+  );
+  return (
+    <Columns>
+      {data.map((d) => (
+        <Column key={d.label} accessible accessibilityLabel={describe(d)}>
+          <Bars>
+            {bar(d.available, d.baseAvailable, theme.colors.primary)}
+            {bar(d.invested, d.baseInvested, theme.colors.income)}
+          </Bars>
+          <Txt $variant="caption">{d.label}</Txt>
+        </Column>
+      ))}
+    </Columns>
+  );
+}
+
+/** Uma coluna por ponto; valores negativos em vermelho, com a altura do valor absoluto. */
+export function ValueBars({
+  data,
+  describe,
+}: {
+  data: { label: string; value: number }[];
+  describe: (d: { label: string; value: number }) => string;
+}) {
+  const theme = useAppTheme();
+  const max = Math.max(1, ...data.map((d) => Math.abs(d.value)));
+  return (
+    <Columns>
+      {data.map((d) => (
+        <Column key={d.label} accessible accessibilityLabel={describe(d)}>
+          <Bars>
+            <Bar
+              $h={(Math.abs(d.value) / max) * 110}
+              $color={d.value < 0 ? theme.colors.expense : theme.colors.primary}
+            />
+          </Bars>
+          <Txt $variant="caption">{d.label}</Txt>
+        </Column>
+      ))}
+    </Columns>
+  );
+}
