@@ -45,3 +45,6 @@ coverage/
 
 # documentos locais de trabalho
 /local-docs/
+
+# gerado pelo devcontainer
+.devcontainer/.env

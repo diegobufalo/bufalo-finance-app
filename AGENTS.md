@@ -48,7 +48,7 @@ Docs detalhados: `docs/ARCHITECTURE.md`, `docs/TECHNICAL.md`, `docs/SETUP.md` (�
 
 ## Ambiente
 
-- Node 24. Sem Node no host, rode via Docker (`node:24-slim`) montando o projeto.
+- Node 24, de preferência no dev container (`.devcontainer/`, ver `docs/SETUP.md`).
 - Instale com `npm ci`; não há `legacy-peer-deps` nem script de instalação necessário.
 - Antes de commitar: `npm run typecheck && npm run lint && npm test`.
 - Validação de build: `npx expo export --platform android` deve sair com código 0.

@@ -2,31 +2,30 @@
   "name": "bufalo-finance-app",
   "build": { "dockerfile": "Dockerfile" },
   "workspaceFolder": "/workspaces/bufalo-finance-app",
-
-  // Roda como usuário não-root: mesmo um pacote malicioso fica sem root.
   "remoteUser": "node",
 
-  // node_modules vive num VOLUME do container, não no disco do Windows:
-  // (1) isola os binários Linux instalados de qualquer coisa do host,
-  // (2) garante que `npm install` aconteça dentro do sandbox.
+  // Grava o IP da máquina na rede local para o QR do Expo apontar para ela, e não para o
+  // IP interno do container.
+  "initializeCommand": "sh .devcontainer/host-ip.sh",
+  "runArgs": ["--env-file", ".devcontainer/.env"],
+
+  // Publica a porta do Metro na rede local, para o celular com o Expo Go alcançar.
+  "appPort": [8081],
+
+  // node_modules fica num volume do container: os pacotes nunca são gravados no disco do host.
   "mounts": [
     "source=bufalo-finance-node-modules,target=/workspaces/bufalo-finance-app/node_modules,type=volume"
   ],
 
-  // Portas do Metro/Expo para acessar do host (ex.: web ou debug).
-  "forwardPorts": [8081, 19000, 19001, 19006],
-  "portsAttributes": {
-    "8081": { "label": "Metro bundler" }
-  },
-
-  // Instalação reproduzível a partir do lockfile, já dentro do container.
-  "postCreateCommand": "sudo chown -R node:node node_modules && npm ci",
+  "postCreateCommand": "sudo chown node:node node_modules && npm ci",
 
   "customizations": {
     "vscode": {
       "extensions": ["expo.vscode-expo-tools", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode"],
       "settings": {
-        "terminal.integrated.defaultProfile.linux": "bash"
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.formatOnSave": true
       }
     }
   }

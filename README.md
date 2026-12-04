@@ -29,42 +29,24 @@ em N contas e cartões — tudo num banco local, sem depender de internet.
 
 ## Como rodar
 
-> Requer Node 24. Sem Node no host, rode os comandos num container `node:24-slim`
-> (ver [docs/SETUP.md](docs/SETUP.md)).
+O jeito recomendado é o **dev container**: abra a pasta no VS Code → _Dev Containers:
+Reopen in Container_, depois no terminal integrado:
 
 ```bash
-npm install
-npm start          # abre o Metro; use o app Expo Go ou um emulador
-# ou diretamente:
-npm run android
-npm run ios        # requer macOS
+npm start          # Metro + QR; escaneie com o Expo Go (mesma rede Wi-Fi)
 ```
+
+O `npm ci` roda sozinho na criação do container. Detalhes, Codespaces e solução de
+problemas em [docs/SETUP.md](docs/SETUP.md#6-dev-container-jeito-recomendado).
 
 ## Dev container (isolamento de supply-chain)
 
-O risco de pacotes maliciosos se concentra no **`npm install`** (scripts `postinstall`
-rodam código arbitrário) e no tooling. O dev container em [`.devcontainer/`](.devcontainer/)
-faz tudo isso rodar **isolado**, como usuário não-root, sem acesso ao disco/credenciais
-do Windows, com `node_modules` num volume separado do host.
-
-**Pré-requisitos** (escolha um):
-
-- **Docker Desktop** local (precisa de WSL2 no Windows) → no VS Code: _Dev Containers:
-  Reopen in Container_.
-- **GitHub Codespaces** (não instala nada na sua máquina; roda na nuvem) → usa o mesmo
-  [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json).
-
-O que roda bem no container: `npm ci`, `tsc`, `npm run db:generate`,
-`npx expo export` e o Metro. Para ver no celular, use **`npx expo start --tunnel`**
-(o app Expo Go conecta pela internet). Rodar **emulador Android dentro do container no
-Windows é impraticável** — para isso, use o host ou builds na nuvem (EAS).
-
-**Camadas extras** (independentes do container):
-
-- `npm ci` a partir do `package-lock.json` versionado = instalação reproduzível.
-- Opcional: `npm config set ignore-scripts true` bloqueia `postinstall` (veja o comentário
-  no [`Dockerfile`](.devcontainer/Dockerfile)); pode exigir reabilitar para pacotes nativos.
-- `npm audit` antes de adicionar dependências.
+O risco de pacotes maliciosos se concentra no `npm install` e no tooling. Em
+[`.devcontainer/`](.devcontainer/) tudo isso roda como usuário não-root, com
+`node_modules` num volume do Docker (nunca no disco do host) e o npm configurado com
+`ignore-scripts=true` (pacotes não rodam scripts de instalação) e `min-release-age=7`
+(versões publicadas há menos de 7 dias não são resolvidas). Antes de adicionar
+dependências, rode `npm audit`.
 
 ## Banco de dados
 

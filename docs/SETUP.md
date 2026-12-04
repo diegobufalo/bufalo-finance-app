@@ -79,20 +79,23 @@ A forma mais rápida — não precisa de Android Studio.
 4. Rode `npm start` e pressione **`a`** (ou `npm run android`). O Metro instala o Expo Go no
    emulador e abre o app.
 
-## 6. Rodar isolado em dev container (opcional — isolamento de supply-chain)
+## 6. Dev container (jeito recomendado)
 
-O `npm install` e todo o tooling rodam num container (usuário não-root, sem acesso ao seu
-disco/credenciais do Windows). Config em [`.devcontainer/`](../.devcontainer/).
+`npm ci`, testes, lint e o Metro rodam num container com usuário não-root; o `node_modules`
+fica num volume do Docker e nunca é gravado no seu disco. Dentro dele o npm já vem com
+`ignore-scripts=true` e `min-release-age=7`. Config em [`.devcontainer/`](../.devcontainer/).
 
-- **Docker Desktop (local):** abra o projeto no VS Code → _Dev Containers: Reopen in
-  Container_. Requer WSL2 no Windows.
-- **GitHub Codespaces (nuvem, nada instalado na sua máquina):** abra o repositório em um
-  Codespace; usa o mesmo `devcontainer.json`.
+1. Instale o Docker e, no VS Code, a extensão **Dev Containers** (`ms-vscode-remote.remote-containers`).
+2. Abra a pasta `bufalo-finance-app` no VS Code → _Dev Containers: Reopen in Container_.
+   A primeira vez baixa a imagem e roda `npm ci` (alguns minutos).
+3. No terminal do VS Code (já dentro do container): `npm start` e escaneie o QR com o Expo Go.
 
-Dentro do container rodam bem `npm ci`, `tsc`, `npm run db:generate`, `npx expo export` e o
-Metro. Para ver no celular a partir do container, use **`npx expo start --tunnel`**.
-Emulador Android dentro do container no Windows é impraticável — use o host para isso.
-Detalhes e camadas extras de proteção no [README](../README.md#dev-container-isolamento-de-supply-chain).
+O QR aponta para o IP da sua máquina na rede local: antes de criar o container,
+`.devcontainer/host-ip.sh` grava esse IP em `.devcontainer/.env`, e a porta 8081 é publicada
+na rede. Trocou de rede? _Dev Containers: Rebuild Container_ atualiza o IP; ou use
+`npx expo start --tunnel`. No GitHub Codespaces use sempre `--tunnel`.
+
+Emulador Android e `maestro` ficam no host (precisam de KVM/USB); o container só serve o Metro.
 
 ## 7. Comandos úteis
 
@@ -112,7 +115,7 @@ npx expo start -c                      # inicia limpando o cache do Metro
 
 | Sintoma                                                | Causa provável                              | Solução                                |
 | ------------------------------------------------------ | ------------------------------------------- | -------------------------------------- |
-| `node`/`npm` "não reconhecido"                         | Node ausente no host                        | rode via `docker run ... node:24-slim` |
+| `node`/`npm` "não reconhecido"                         | Node ausente no host                        | use o dev container (seção 6)          |
 | QR não conecta no aparelho                             | PC e celular em redes diferentes / firewall | use `npx expo start --tunnel`          |
 | App não atualiza / erros estranhos                     | cache do Metro                              | `npx expo start -c`                    |
 | "Project is incompatible with this version of Expo Go" | Expo Go desatualizado                       | atualize o Expo Go na Play Store       |

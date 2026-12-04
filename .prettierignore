@@ -3,3 +3,5 @@ node_modules
 dist
 src/db/migrations
 package-lock.json
+# o Expo reescreve este arquivo no próprio formato
+tsconfig.json
