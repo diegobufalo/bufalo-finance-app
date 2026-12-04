@@ -193,13 +193,13 @@ const Control = styled.Pressable`
   background-color: ${(p) => p.theme.colors.card};
 `;
 
-const Backdrop = styled.Pressable`
+export const Backdrop = styled.Pressable`
   flex: 1;
   background-color: ${(p) => p.theme.colors.overlay};
   justify-content: flex-end;
 `;
 
-const Sheet = styled.Pressable`
+export const Sheet = styled.Pressable`
   background-color: ${(p) => p.theme.colors.background};
   border-top-left-radius: ${(p) => p.theme.radius.lg}px;
   border-top-right-radius: ${(p) => p.theme.radius.lg}px;
@@ -208,7 +208,7 @@ const Sheet = styled.Pressable`
   max-height: 70%;
 `;
 
-const Handle = styled.View`
+export const Handle = styled.View`
   align-self: center;
   width: 36px;
   height: 4px;
@@ -217,7 +217,7 @@ const Handle = styled.View`
   margin-bottom: ${(p) => p.theme.spacing.md}px;
 `;
 
-const OptionRow = styled.Pressable`
+export const OptionRow = styled.Pressable`
   flex-direction: row;
   align-items: center;
   gap: ${(p) => p.theme.spacing.md}px;
@@ -226,7 +226,7 @@ const OptionRow = styled.Pressable`
   border-bottom-color: ${(p) => p.theme.colors.borderLight};
 `;
 
-const SheetList = styled.ScrollView`
+export const SheetList = styled.ScrollView`
   flex-grow: 0;
 `;
 

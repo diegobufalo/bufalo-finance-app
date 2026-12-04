@@ -16,28 +16,43 @@ const Fill = styled.View<{ $color: string; $share: number }>`
   background-color: ${(p) => p.$color};
 `;
 
-/** Barra horizontal com rótulo e valor (ex.: gasto de uma categoria). */
+const BarPress = styled.Pressable<{ $active: boolean }>`
+  padding: ${(p) => p.theme.spacing.xs}px ${(p) => p.theme.spacing.sm}px;
+  margin: 0 -${(p) => p.theme.spacing.sm}px;
+  border-radius: ${(p) => p.theme.radius.sm}px;
+  background-color: ${(p) => (p.$active ? p.theme.colors.surface : 'transparent')};
+`;
+
+/**
+ * Barra horizontal com rótulo e valor (ex.: gasto de uma categoria). Com `onPress` vira um
+ * botão; `active` destaca a barra escolhida como filtro.
+ */
 export function ShareBar({
   label,
   value,
   share,
   color,
+  detail,
+  onPress,
+  active = false,
 }: {
   label: string;
   value: string;
   share: number;
   color?: string | null;
+  /** Texto pequeno ao lado do rótulo (ex.: "3 lançamentos · 42%"). */
+  detail?: string;
+  onPress?: () => void;
+  active?: boolean;
 }) {
   const theme = useAppTheme();
-  return (
-    <Stack
-      $gap={4}
-      accessible
-      accessibilityLabel={`${label}: ${value}, ${Math.round(share * 100)}%`}
-    >
+  const a11y = `${label}: ${value}, ${Math.round(share * 100)}%${detail ? `, ${detail}` : ''}`;
+  const content = (
+    <Stack $gap={4}>
       <Row $between>
-        <Txt $flex numberOfLines={1}>
+        <Txt $flex numberOfLines={1} $bold={active}>
           {label}
+          {detail ? <Txt $variant="caption"> · {detail}</Txt> : null}
         </Txt>
         <Txt $bold>{value}</Txt>
       </Row>
@@ -45,6 +60,24 @@ export function ShareBar({
         <Fill $color={color ?? theme.colors.primary} $share={share} />
       </Track>
     </Stack>
+  );
+  if (!onPress) {
+    return (
+      <Stack accessible accessibilityLabel={a11y}>
+        {content}
+      </Stack>
+    );
+  }
+  return (
+    <BarPress
+      $active={active}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={a11y}
+    >
+      {content}
+    </BarPress>
   );
 }
 

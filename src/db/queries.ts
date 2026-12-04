@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, gte, isNotNull, isNull, like, lte, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo } from 'react';
 import { computeBalances, type LedgerRow } from '@/domain/balance';
 import { addDaysISO, type ISODate, todayISO } from '@/domain/dates';
+import type { Entry } from '@/domain/entries';
 import { type ProjectionInput, type ProjectionRule, virtualOccurrences } from '@/domain/projection';
 import { occurrenceKey } from '@/domain/recurrence';
 import { db } from './client';
@@ -227,40 +228,81 @@ export function useUpcoming(until: ISODate): UpcomingItem[] {
   }, [pending, input.rules, input.existingOccurrenceKeys, input.today, until]);
 }
 
-/** Lançamentos de um tipo num intervalo, com busca opcional pela descrição. */
-export function useTransactionList(
+/**
+ * Entradas ou saídas num intervalo: os lançamentos gravados e, a partir de amanhã, as
+ * ocorrências das recorrências que ainda não foram gravadas. Sem `to`, as ocorrências vão
+ * até 12 meses à frente.
+ */
+export function useEntries(
   type: 'INCOME' | 'EXPENSE',
   from: ISODate | null,
   to: ISODate | null,
-  search: string,
-) {
+): Entry[] {
+  const rules = useActiveRules();
+  const keys = useOccurrenceKeys();
+  const today = todayISO();
   const conds: SQL[] = [isNull(transactions.deletedAt), eq(transactions.type, type)];
   if (from) conds.push(gte(transactions.occurredOn, from));
   if (to) conds.push(lte(transactions.occurredOn, to));
-  const term = search.trim();
-  if (term) conds.push(like(transactions.description, `%${term.replace(/[%_]/g, '')}%`));
-  return useLiveQuery(
+  const { data } = useLiveQuery(
     db
       .select({
         id: transactions.id,
+        recurrenceId: transactions.recurrenceId,
+        occurrenceDate: transactions.occurrenceDate,
+        accountId: transactions.accountId,
+        categoryId: transactions.categoryId,
+        status: transactions.status,
         amountMinor: transactions.amountMinor,
         currency: transactions.currency,
         description: transactions.description,
         occurredOn: transactions.occurredOn,
-        status: transactions.status,
-        recurrenceId: transactions.recurrenceId,
-        categoryName: categories.name,
-        categoryColor: categories.color,
-        categoryIcon: categories.icon,
-        accountName: accounts.name,
       })
       .from(transactions)
-      .leftJoin(categories, eq(transactions.categoryId, categories.id))
-      .leftJoin(accounts, eq(transactions.accountId, accounts.id))
-      .where(and(...conds))
-      .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt)),
-    [type, from, to, term],
+      .where(and(...conds)),
+    [type, from, to],
   );
+  return useMemo(() => {
+    const stored: Entry[] = (data ?? []).map((r) => ({
+      id: r.id,
+      stored: true,
+      ruleId: r.recurrenceId,
+      occurrenceDate: r.occurrenceDate,
+      accountId: r.accountId,
+      categoryId: r.categoryId,
+      type,
+      status: r.status,
+      amountMinor: r.amountMinor,
+      currency: r.currency,
+      description: r.description,
+      occurredOn: r.occurredOn,
+      label: null,
+    }));
+    const tomorrow = addDaysISO(today, 1);
+    const vFrom = from && from > tomorrow ? from : tomorrow;
+    const vTo = to ?? addDaysISO(today, 366);
+    const virtual: Entry[] = virtualOccurrences(
+      rules.filter((r) => r.type === type),
+      vFrom,
+      vTo,
+      keys,
+    ).map((v) => ({
+      id: v.id,
+      stored: false,
+      ruleId: v.ruleId,
+      occurrenceDate: v.occurredOn,
+      accountId: v.accountId,
+      categoryId: v.categoryId,
+      type,
+      status: 'PROJECTED',
+      amountMinor: v.amountMinor,
+      currency: v.currency,
+      description: v.description,
+      occurredOn: v.occurredOn,
+      label: v.label,
+    }));
+    return [...stored, ...virtual];
+  }, [data, rules, keys, today, from, to, type]);
 }
 
 /** Regras de recorrência não excluídas, com conta e categoria. */

@@ -52,11 +52,30 @@
     "emptyExpense": "No expenses this month",
     "emptySearch": "Nothing found for \"{{term}}\"",
     "emptyHint": "Tap + to add one.",
-    "monthTotal": "Month total",
-    "search": "Search description",
+    "search": "Search description, category or account",
     "noCategory": "No category",
     "noDescription": "No description",
-    "projected": "scheduled"
+    "filterAll": "All",
+    "filterDone": "Done",
+    "filterPlanned": "Planned",
+    "total": "Total",
+    "done": "Done",
+    "planned": "Planned",
+    "overdue": "Overdue",
+    "overdueSummary_one": "{{count}} overdue · {{amount}}",
+    "overdueSummary_other": "{{count}} overdue · {{amount}}",
+    "count_one": "{{count}} entry",
+    "count_other": "{{count}} entries",
+    "details": "Breakdown",
+    "byCategory": "By category",
+    "byAccount": "By account",
+    "showAll": "Show all ({{count}})",
+    "showLess": "Show less",
+    "clearFilter": "Remove filter {{name}}",
+    "emptyFiltered": "Nothing matches these filters",
+    "unknownAccount": "Deleted account",
+    "moreActions": "More actions: {{name}}",
+    "rowHint": "Tap to edit; long press for more actions"
   },
   "tx": {
     "newTitle": "New entry",
@@ -101,7 +120,11 @@
     "name": "Name",
     "namePlaceholder": "E.g. Wallet, Chase, Amex",
     "type": "Type",
-    "types": { "WALLET": "Wallet", "BANK_CHECKING": "Bank", "BANK_CREDIT": "Card" },
+    "types": {
+      "WALLET": "Wallet",
+      "BANK_CHECKING": "Bank",
+      "BANK_CREDIT": "Card"
+    },
     "typeLabels": {
       "WALLET": "Wallet",
       "BANK_CHECKING": "Checking account",
@@ -142,7 +165,12 @@
     "newTitle": "New recurring rule",
     "editTitle": "Edit recurring rule",
     "frequency": "Frequency",
-    "freq": { "DAILY": "Daily", "WEEKLY": "Weekly", "MONTHLY": "Monthly", "YEARLY": "Yearly" },
+    "freq": {
+      "DAILY": "Daily",
+      "WEEKLY": "Weekly",
+      "MONTHLY": "Monthly",
+      "YEARLY": "Yearly"
+    },
     "every": "Repeat every",
     "everyHint": "1 = every period; 2 = every other period, and so on.",
     "start": "Starts",
@@ -182,7 +210,11 @@
     "language": "Language",
     "languageSystem": "Device",
     "theme": "Theme",
-    "themes": { "system": "Device", "light": "Light", "dark": "Dark" },
+    "themes": {
+      "system": "Device",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "security": "Security and reminders",
     "lock": "Lock the app",
     "lockHint": "Asks for biometrics or the device passcode on open.",
@@ -279,5 +311,14 @@
     "nextMonth": "Next month",
     "clearSearch": "Clear search",
     "amount": "{{label}}: {{value}}"
+  },
+  "actions": {
+    "edit": "Edit",
+    "markPaid": "Mark as paid",
+    "markReceived": "Mark as received",
+    "unconfirm": "Back to planned",
+    "duplicate": "Duplicate",
+    "openRule": "Open recurring item",
+    "delete": "Delete"
   }
 }

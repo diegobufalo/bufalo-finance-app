@@ -52,11 +52,30 @@
     "emptyExpense": "Nenhuma saída neste mês",
     "emptySearch": "Nada encontrado para \"{{term}}\"",
     "emptyHint": "Toque no + para adicionar.",
-    "monthTotal": "Total do mês",
-    "search": "Buscar pela descrição",
+    "search": "Buscar por descrição, categoria ou conta",
     "noCategory": "Sem categoria",
     "noDescription": "Sem descrição",
-    "projected": "previsto"
+    "filterAll": "Todos",
+    "filterDone": "Realizados",
+    "filterPlanned": "Previstos",
+    "total": "Total",
+    "done": "Realizado",
+    "planned": "Previsto",
+    "overdue": "Atrasado",
+    "overdueSummary_one": "{{count}} atrasado · {{amount}}",
+    "overdueSummary_other": "{{count}} atrasados · {{amount}}",
+    "count_one": "{{count}} lançamento",
+    "count_other": "{{count}} lançamentos",
+    "details": "Detalhamento",
+    "byCategory": "Por categoria",
+    "byAccount": "Por conta",
+    "showAll": "Ver todas ({{count}})",
+    "showLess": "Ver menos",
+    "clearFilter": "Remover filtro {{name}}",
+    "emptyFiltered": "Nada com esses filtros",
+    "unknownAccount": "Conta excluída",
+    "moreActions": "Mais ações: {{name}}",
+    "rowHint": "Toque para editar; toque longo para mais ações"
   },
   "tx": {
     "newTitle": "Novo lançamento",
@@ -101,7 +120,11 @@
     "name": "Nome",
     "namePlaceholder": "Ex.: Carteira, Nubank, Itaú",
     "type": "Tipo",
-    "types": { "WALLET": "Carteira", "BANK_CHECKING": "Conta", "BANK_CREDIT": "Cartão" },
+    "types": {
+      "WALLET": "Carteira",
+      "BANK_CHECKING": "Conta",
+      "BANK_CREDIT": "Cartão"
+    },
     "typeLabels": {
       "WALLET": "Carteira",
       "BANK_CHECKING": "Conta corrente",
@@ -142,7 +165,12 @@
     "newTitle": "Nova recorrência",
     "editTitle": "Editar recorrência",
     "frequency": "Frequência",
-    "freq": { "DAILY": "Diária", "WEEKLY": "Semanal", "MONTHLY": "Mensal", "YEARLY": "Anual" },
+    "freq": {
+      "DAILY": "Diária",
+      "WEEKLY": "Semanal",
+      "MONTHLY": "Mensal",
+      "YEARLY": "Anual"
+    },
     "every": "Repetir a cada",
     "everyHint": "1 = todo período; 2 = a cada dois períodos, e assim por diante.",
     "start": "Início",
@@ -182,7 +210,11 @@
     "language": "Idioma",
     "languageSystem": "Do aparelho",
     "theme": "Tema",
-    "themes": { "system": "Do aparelho", "light": "Claro", "dark": "Escuro" },
+    "themes": {
+      "system": "Do aparelho",
+      "light": "Claro",
+      "dark": "Escuro"
+    },
     "security": "Segurança e lembretes",
     "lock": "Bloquear o app",
     "lockHint": "Pede biometria ou a senha do aparelho ao abrir.",
@@ -279,5 +311,14 @@
     "nextMonth": "Próximo mês",
     "clearSearch": "Limpar busca",
     "amount": "{{label}}: {{value}}"
+  },
+  "actions": {
+    "edit": "Editar",
+    "markPaid": "Marcar como pago",
+    "markReceived": "Marcar como recebido",
+    "unconfirm": "Voltar para previsto",
+    "duplicate": "Duplicar",
+    "openRule": "Ver recorrência",
+    "delete": "Excluir"
   }
 }

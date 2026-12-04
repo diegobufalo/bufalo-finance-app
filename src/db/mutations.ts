@@ -113,6 +113,14 @@ export async function confirmTransaction(id: string): Promise<void> {
     .where(eq(transactions.id, id));
 }
 
+/** Desfaz um "Pagar"/"Recebi": o lançamento volta a ser previsto e sai do saldo atual. */
+export async function unconfirmTransaction(id: string): Promise<void> {
+  await db
+    .update(transactions)
+    .set({ status: 'PROJECTED', updatedAt: now() })
+    .where(eq(transactions.id, id));
+}
+
 // ===== ACCOUNTS =====
 export type AccountInput = {
   name: string;

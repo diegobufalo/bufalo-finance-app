@@ -47,12 +47,15 @@ export type TransactionFormProps = {
   initialType?: TxType;
   /** Ocorrência de recorrência ainda não gravada (data futura). */
   occurrence?: { ruleId: string; date: ISODate };
+  /** Novo lançamento preenchido a partir de outro, com a data de hoje. */
+  copyFromId?: string;
 };
 
 export function TransactionForm({
   transactionId,
   initialType = 'EXPENSE',
   occurrence,
+  copyFromId,
 }: TransactionFormProps) {
   const { t } = useTranslation();
   const f = useFormat();
@@ -61,6 +64,7 @@ export function TransactionForm({
   const editing = !!transactionId;
 
   const { data: existing } = useTransaction(transactionId);
+  const { data: copyRows } = useTransaction(copyFromId);
   const { data: ruleRows } = useRecurrence(occurrence?.ruleId);
   const { data: accounts } = useAccounts();
   const settings = useSettings();
@@ -90,8 +94,8 @@ export function TransactionForm({
     return null;
   }, [occurrence, row]);
 
-  // Preenche uma vez: lançamento existente, ocorrência da regra ou últimas escolhas.
-  // Preenche os campos uma vez, quando os dados chegam (atualização durante o render).
+  // Preenche os campos uma vez, quando os dados chegam (atualização durante o render): do
+  // lançamento editado, da ocorrência da regra, do lançamento copiado ou das últimas escolhas.
   if (!loaded) hydrate();
   function hydrate() {
     if (editing) {
@@ -112,6 +116,15 @@ export function TransactionForm({
       setCategoryId(rule.categoryId ?? null);
       setAmountMinor(rule.amountMinor);
       setDescription(rule.description ?? '');
+    } else if (copyFromId) {
+      const src = copyRows?.[0];
+      if (!src) return;
+      setType(src.type);
+      setAccountId(src.accountId);
+      setTransferAccountId(src.transferAccountId ?? null);
+      setCategoryId(src.categoryId ?? null);
+      setAmountMinor(src.amountMinor);
+      setDescription(src.description ?? '');
     } else {
       if (!accounts || !settings) return;
       const last = accounts.find((a) => a.id === settings.lastAccountId) ?? accounts[0];
