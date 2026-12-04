@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { DialogHost } from '@/components/DialogHost';
 import { LockGate } from '@/components/LockGate';
 import { ReminderSync } from '@/components/ReminderSync';
 import { ThemeProvider, type ThemeSetting, useAppTheme } from '@/components/ThemeProvider';
@@ -89,6 +90,7 @@ function App() {
         <Navigation onboardingDone={settings.onboardingDone} />
       </LockGate>
       <ReminderSync enabled={settings.remindersEnabled} />
+      <DialogHost />
     </ThemeProvider>
   );
 }

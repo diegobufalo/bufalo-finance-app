@@ -7,6 +7,7 @@ import { type ISODate, fromISODate, toISODate } from '@/domain/dates';
 import { digitsToMinor, formatAmount } from '@/domain/money';
 import { useFormat } from '@/i18n';
 import { PRESET_COLORS, tint } from '@/theme';
+import { DialogHost } from './DialogHost';
 import { useAppTheme } from './ThemeProvider';
 import { Icon, type IconName, IconCircle, Row, Stack, Txt } from './ui';
 
@@ -626,6 +627,7 @@ export function FormBody({ children }: { children: ReactNode }) {
       >
         {children}
       </FormScroll>
+      <DialogHost />
     </KAV>
   );
 }
